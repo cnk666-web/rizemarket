@@ -1,0 +1,190 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized store administrator entry keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private member profile and saved default shipping preferences owned strictly by the user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "city": { "type": "string", "maxLength": 60 },
+        "address": { "type": "string", "maxLength": 300 },
+        "postalCode": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "phone", "city", "address", "postalCode", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Catalog product displayed on the storefront.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Bal & Kahvaltılık", "Peynir & Tereyağı", "Rize Çayı", "Hediyelik Eşya"] },
+        "sku": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "price": { "type": "number" },
+        "stock": { "type": "integer" },
+        "description": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "material": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "dimensions": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "svgVariant": { "type": "string", "maxLength": 40 },
+        "badge": { "type": "string", "maxLength": 40 },
+        "variants": { "type": "array" },
+        "active": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "category",
+        "sku",
+        "price",
+        "stock",
+        "description",
+        "material",
+        "dimensions",
+        "imageUrl",
+        "svgVariant",
+        "badge",
+        "variants",
+        "active",
+        "featured",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order record with isolated shipping PII accessible only to the owner or admin.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "customerPhone": { "type": "string", "minLength": 7, "maxLength": 30 },
+        "shippingAddress": { "type": "string", "minLength": 10, "maxLength": 300 },
+        "shippingCity": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "postalCode": { "type": "string", "minLength": 3, "maxLength": 16 },
+        "paymentMethod": { "type": "string", "enum": ["Kapıda Ödeme", "Kredi Kartı"] },
+        "status": { "type": "string", "enum": ["Hazırlanıyor", "Kargoda", "Teslim Edildi", "İptal Edildi"] },
+        "subtotal": { "type": "number" },
+        "shippingFee": { "type": "number" },
+        "total": { "type": "number" },
+        "itemCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderNumber",
+        "userId",
+        "customerName",
+        "customerPhone",
+        "shippingAddress",
+        "shippingCity",
+        "postalCode",
+        "paymentMethod",
+        "status",
+        "subtotal",
+        "shippingFee",
+        "total",
+        "itemCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Single line item stored in the order's items subcollection.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "variant": { "type": "string", "maxLength": 80 },
+        "quantity": { "type": "integer" },
+        "unitPrice": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "svgVariant": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "orderId",
+        "productId",
+        "title",
+        "variant",
+        "quantity",
+        "unitPrice",
+        "imageUrl",
+        "svgVariant"
+      ]
+    },
+    "WishlistEntry": {
+      "title": "WishlistEntry",
+      "description": "Private saved product reference belonging to a single user.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "userId", "createdAt"]
+    },
+    "SavedRecommendation": {
+      "title": "SavedRecommendation",
+      "description": "Saved AI shopping consultation summary owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "summary": { "type": "string", "minLength": 4, "maxLength": 1200 },
+        "recommendedIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "summary", "recommendedIds", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Authorized admin accounts keyed by UID."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public storefront product catalog; writable only by admins."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders containing shipping PII; restricted to order owner and admins."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Line items for an order; protected via parent order Master Gate."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and default shipping address; accessible only to the owning user."
+    },
+    "/users/{userId}/wishlist/{productId}": {
+      "schema": { "$ref": "#/entities/WishlistEntry" },
+      "description": "Private wishlist entries scoped to the owning user."
+    },
+    "/users/{userId}/recommendations/{recId}": {
+      "schema": { "$ref": "#/entities/SavedRecommendation" },
+      "description": "Saved AI shopping consultations scoped to the owning user."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Atölye Kura",
+  "description": "Yapay zeka alışveriş danışmanı, akıllı doğal dil arama ve mağaza yönetim paneline sahip modern tasarım e-ticaret sistemi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
