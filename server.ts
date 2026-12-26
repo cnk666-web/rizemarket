@@ -28,23 +28,29 @@ import {
   updateAutomationConfig,
 } from './server/seoAutomation.ts';
 import {
+  canAdminReadUsers,
   checkPostgresHealth,
   countDocuments,
   DbAccessError,
+  deleteAdminRoleDoc,
   ensurePostgresSchema,
   executeWriteOps,
   getDocumentByPath,
+  getEffectiveStaffRole,
   isPgConnectionError,
   isPostgresConfigured,
   isStrictPostgresMode,
   queryDocuments,
+  syncAdminRoleDoc,
   type DbQueryPayload,
   type DbWriteOp,
 } from './server/postgres.ts';
 import {
   assertAuthRateLimit,
+  assignUserRole,
   bootstrapAdmin,
   getAuthStatus,
+  listRegisteredUsers,
   loginUser,
   logoutSession,
   registerCustomer,
@@ -629,17 +635,17 @@ const MODEL_NAME = 'gemini-helium';
 
 const PRODUCT_UPLOADS_DIR = path.resolve(process.cwd(), 'uploads', 'products');
 const MAX_UPLOAD_BYTES = 1_500_000; // 1.5 MB decoded image cap (client targets <= 220 KB)
-// ---- Self-Hosted Authentication (Zero Firebase) ----
-async function verifyAdminBearerToken(req: Request): Promise<{ uid: string; email: string } | null> {
+// ---- Self-Hosted Authentication (PostgreSQL / Local Store) ----
+async function verifyAdminBearerToken(
+  req: Request,
+  allowedRoles: string[] = ['super_admin'],
+): Promise<{ uid: string; email: string; role: string } | null> {
   const user = await verifySessionUserBearerToken(req);
   if (!user || !user.emailVerified) return null;
-  if (
-    user.role === 'super_admin' ||
-    user.email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase()
-  ) {
-    return { uid: user.uid, email: user.email };
-  }
-  return null;
+  const authUser = toVerifiedAuthUser(user);
+  const role = await getEffectiveStaffRole(authUser, PRIMARY_ADMIN_EMAIL);
+  if (!role || !allowedRoles.includes(role)) return null;
+  return { uid: user.uid, email: user.email, role };
 }
 
 function sendDbError(res: Response, err: unknown): void {
@@ -728,6 +734,82 @@ app.post('/api/auth/profile', async (req: Request, res: Response) => {
     }
     const updated = await updateSessionUserProfile(user.uid, req.body || {});
     res.json({ user: updated });
+  } catch (err) {
+    sendDbError(res, err);
+  }
+});
+
+app.get('/api/admin/users', async (req: Request, res: Response) => {
+  try {
+    const authUser = toVerifiedAuthUser(await verifySessionUserBearerToken(req));
+    if (!authUser) {
+      res.status(401).json({ error: 'Oturum açmanız gerekiyor.', code: 'unauthenticated' });
+      return;
+    }
+    const allowed = await canAdminReadUsers(authUser, PRIMARY_ADMIN_EMAIL);
+    if (!allowed) {
+      res.status(403).json({ error: 'Müşteri listesine erişim yetkiniz yok.', code: 'permission-denied' });
+      return;
+    }
+    const users = await listRegisteredUsers();
+    res.json({ users });
+  } catch (err) {
+    sendDbError(res, err);
+  }
+});
+
+app.post('/api/admin/roles', async (req: Request, res: Response) => {
+  try {
+    const admin = await verifyAdminBearerToken(req, ['super_admin']);
+    if (!admin) {
+      res.status(403).json({ error: 'Yönetici rollerini yalnızca tam yönetici düzenleyebilir.', code: 'permission-denied' });
+      return;
+    }
+    const roleRaw = String(req.body?.role || '').trim();
+    if (!['super_admin', 'orders', 'catalog', 'editor'].includes(roleRaw)) {
+      res.status(400).json({ error: 'Geçersiz yönetici rolü.', code: 'invalid-argument' });
+      return;
+    }
+    const updatedUser = await assignUserRole(
+      {
+        uid: req.body?.uid,
+        email: req.body?.email,
+        displayName: req.body?.displayName,
+        role: roleRaw,
+      },
+      PRIMARY_ADMIN_EMAIL,
+    );
+    await syncAdminRoleDoc(
+      updatedUser.uid,
+      updatedUser.email,
+      updatedUser.displayName,
+      roleRaw as 'super_admin' | 'orders' | 'catalog' | 'editor',
+    );
+    res.json({ user: updatedUser });
+  } catch (err) {
+    sendDbError(res, err);
+  }
+});
+
+app.delete('/api/admin/roles/:uid', async (req: Request, res: Response) => {
+  try {
+    const admin = await verifyAdminBearerToken(req, ['super_admin']);
+    if (!admin) {
+      res.status(403).json({ error: 'Yönetici yetkisini yalnızca tam yönetici kaldırabilir.', code: 'permission-denied' });
+      return;
+    }
+    const targetUid = String(req.params.uid || '').trim();
+    if (!targetUid) {
+      res.status(400).json({ error: 'Geçersiz kullanıcı kimliği.', code: 'invalid-argument' });
+      return;
+    }
+    if (targetUid === admin.uid) {
+      res.status(400).json({ error: 'Kendi yönetici yetkinizi kaldıramazsınız.', code: 'invalid-argument' });
+      return;
+    }
+    const demoted = await assignUserRole({ uid: targetUid, role: 'customer' }, PRIMARY_ADMIN_EMAIL);
+    await deleteAdminRoleDoc(targetUid);
+    res.json({ ok: true, user: demoted });
   } catch (err) {
     sendDbError(res, err);
   }
@@ -1049,7 +1131,7 @@ app.post(
   express.json({ limit: '2.5mb' }),
   async (req: Request, res: Response) => {
     try {
-      const admin = await verifyAdminBearerToken(req);
+      const admin = await verifyAdminBearerToken(req, ['super_admin', 'catalog', 'editor']);
       if (!admin) {
         return res
           .status(401)
@@ -1106,7 +1188,7 @@ app.post(
 // Admin-only uploaded product image deletion endpoint (with strict path confinement)
 app.post('/api/admin/delete-image', async (req: Request, res: Response) => {
   try {
-    const admin = await verifyAdminBearerToken(req);
+    const admin = await verifyAdminBearerToken(req, ['super_admin', 'catalog', 'editor']);
     if (!admin) {
       return res
         .status(401)
@@ -1420,7 +1502,7 @@ app.post('/api/ai/search', async (req: Request, res: Response) => {
 // 3. Admin AI Product Listing Generator
 app.post('/api/ai/generate-listing', async (req: Request, res: Response) => {
   try {
-    const admin = await verifyAdminBearerToken(req);
+    const admin = await verifyAdminBearerToken(req, ['super_admin', 'catalog']);
     if (!admin) {
       return res
         .status(401)
@@ -1559,7 +1641,7 @@ app.post('/api/ai/room-advice', async (req: Request, res: Response) => {
 // 5. Admin Merchandising Insights
 app.post('/api/ai/insights', async (req: Request, res: Response) => {
   try {
-    const admin = await verifyAdminBearerToken(req);
+    const admin = await verifyAdminBearerToken(req, ['super_admin', 'editor']);
     if (!admin) {
       return res
         .status(401)
@@ -1995,7 +2077,7 @@ function inspectSiteSeo(req: Request) {
 }
 
 app.get('/api/admin/seo-status', async (req: Request, res: Response) => {
-  const admin = await verifyAdminBearerToken(req);
+  const admin = await verifyAdminBearerToken(req, ['super_admin', 'editor']);
   if (!admin) {
     return res.status(401).json({ error: 'Bu işlem için yönetici yetkisi gereklidir.' });
   }
@@ -2052,7 +2134,7 @@ app.get('/api/admin/seo-status', async (req: Request, res: Response) => {
 });
 
 app.delete('/api/admin/seo-bot-logs', async (req: Request, res: Response) => {
-  const admin = await verifyAdminBearerToken(req);
+  const admin = await verifyAdminBearerToken(req, ['super_admin', 'editor']);
   if (!admin) {
     return res.status(401).json({ error: 'Bu işlem için yönetici yetkisi gereklidir.' });
   }
@@ -2062,7 +2144,7 @@ app.delete('/api/admin/seo-bot-logs', async (req: Request, res: Response) => {
 
 // ---- White-Hat Bot Attraction & Indexing Automation Admin APIs ----
 app.get('/api/admin/seo-automation', async (req: Request, res: Response) => {
-  const admin = await verifyAdminBearerToken(req);
+  const admin = await verifyAdminBearerToken(req, ['super_admin', 'editor']);
   if (!admin) {
     return res.status(401).json({ error: 'Bu işlem için yönetici yetkisi gereklidir.' });
   }
@@ -2070,7 +2152,7 @@ app.get('/api/admin/seo-automation', async (req: Request, res: Response) => {
 });
 
 app.put('/api/admin/seo-automation/config', async (req: Request, res: Response) => {
-  const admin = await verifyAdminBearerToken(req);
+  const admin = await verifyAdminBearerToken(req, ['super_admin', 'editor']);
   if (!admin) {
     return res.status(401).json({ error: 'Bu işlem için yönetici yetkisi gereklidir.' });
   }
@@ -2080,7 +2162,7 @@ app.put('/api/admin/seo-automation/config', async (req: Request, res: Response) 
 });
 
 app.post('/api/admin/seo-automation/run', async (req: Request, res: Response) => {
-  const admin = await verifyAdminBearerToken(req);
+  const admin = await verifyAdminBearerToken(req, ['super_admin', 'editor']);
   if (!admin) {
     return res.status(401).json({ error: 'Bu işlem için yönetici yetkisi gereklidir.' });
   }
@@ -2094,7 +2176,7 @@ app.post('/api/admin/seo-automation/run', async (req: Request, res: Response) =>
 });
 
 app.post('/api/admin/seo-automation/sync-catalog', async (req: Request, res: Response) => {
-  const admin = await verifyAdminBearerToken(req);
+  const admin = await verifyAdminBearerToken(req, ['super_admin', 'editor']);
   if (!admin) {
     return res.status(401).json({ error: 'Bu işlem için yönetici yetkisi gereklidir.' });
   }
@@ -2111,7 +2193,7 @@ app.post('/api/admin/seo-automation/sync-catalog', async (req: Request, res: Res
 });
 
 app.post('/api/admin/seo-automation/rotate-key', async (req: Request, res: Response) => {
-  const admin = await verifyAdminBearerToken(req);
+  const admin = await verifyAdminBearerToken(req, ['super_admin', 'editor']);
   if (!admin) {
     return res.status(401).json({ error: 'Bu işlem için yönetici yetkisi gereklidir.' });
   }

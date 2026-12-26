@@ -401,7 +401,7 @@ export function AdminReviewsPanel({
               {seedStatus.missingUsers > 0 ? `${seedStatus.missingUsers} müşteri hesabı` : ''}
               {seedStatus.missingUsers > 0 && seedStatus.missingReviews > 0 ? ' ve ' : ''}
               {seedStatus.missingReviews > 0 ? `${seedStatus.missingReviews} ürün yorumu` : ''}{' '}
-              gerçek kayıt olarak Firestore’a aktarılabilir.
+              gerçek kayıt olarak veritabanına aktarılabilir.
               {syncProgress ? ` (${syncProgress})` : ''}
             </p>
           </div>

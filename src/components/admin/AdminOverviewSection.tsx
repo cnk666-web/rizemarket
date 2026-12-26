@@ -422,7 +422,7 @@ export function AdminOverviewSection({
               Başlangıç kataloğu henüz veritabanına aktarılmadı
             </p>
             <p className="text-xs text-[#475569]">
-              Ürünleri kalıcı olarak düzenlemek ve siparişlerle eşleştirmek için kataloğu Firestore’a
+              Ürünleri kalıcı olarak düzenlemek ve siparişlerle eşleştirmek için kataloğu veritabanına
               aktarın.
             </p>
           </div>
@@ -449,7 +449,7 @@ export function AdminOverviewSection({
               {reviewSeedMissingUsers > 0 ? `${reviewSeedMissingUsers} müşteri hesabı` : ''}
               {reviewSeedMissingUsers > 0 && reviewSeedMissingReviews > 0 ? ' ve ' : ''}
               {reviewSeedMissingReviews > 0 ? `${reviewSeedMissingReviews} ürün yorumu` : ''}{' '}
-              admin panelinde gerçek kayıt olarak görünmesi için Firestore’a aktarılabilir.
+              admin panelinde gerçek kayıt olarak görünmesi için veritabanına aktarılabilir.
               {reviewSyncProgress ? ` (${reviewSyncProgress})` : ''}
             </p>
           </div>

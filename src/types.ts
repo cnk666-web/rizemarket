@@ -255,6 +255,7 @@ export interface StoreInsight {
 
 export interface UserProfile {
   uid: string;
+  email?: string;
   fullName: string;
   phone: string;
   city: string;

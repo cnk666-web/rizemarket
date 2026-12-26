@@ -612,7 +612,7 @@ export async function syncAllReviewsAndCustomersToFirestore(
         action: 'reviews_and_customers_synced',
         targetType: 'review',
         targetId: 'bulk-sync',
-        summary: `${usersCreated} müşteri hesabı, ${reviewsCreated} yorum${productsCreated > 0 ? ` ve ${productsCreated} ürün` : ''} Firestore'a işlendi.`,
+        summary: `${usersCreated} müşteri hesabı, ${reviewsCreated} yorum${productsCreated > 0 ? ` ve ${productsCreated} ürün` : ''} veritabanına işlendi.`,
       });
     } catch {
       // Non-blocking audit log write

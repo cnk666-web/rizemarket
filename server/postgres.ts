@@ -449,10 +449,10 @@ async function resolveAdminRole(
   primaryAdminEmail: string,
 ): Promise<string | null> {
   if (!auth || !auth.emailVerified) return null;
-  if (auth.role && ['super_admin', 'orders', 'catalog', 'support'].includes(auth.role)) {
+  if (isPrimaryAdminEmail(auth.email, primaryAdminEmail)) return 'super_admin';
+  if (auth.role && ['super_admin', 'orders', 'catalog', 'editor', 'support'].includes(auth.role)) {
     return auth.role;
   }
-  if (isPrimaryAdminEmail(auth.email, primaryAdminEmail)) return 'super_admin';
   const rowData = await lookupDoc('admins', auth.uid);
   if (!rowData) return null;
   return typeof rowData.role === 'string' && rowData.role.trim() ? rowData.role.trim() : 'super_admin';
@@ -519,7 +519,7 @@ async function authorizeRead(
 
   // Reviews: public read of approved reviews; admins/owners can read all
   if (info.topLevel === 'reviews') {
-    if (hasRole(role, ['super_admin', 'support', 'catalog'])) return;
+    if (hasRole(role, ['super_admin', 'support', 'catalog', 'editor'])) return;
     if (action === 'get') {
       if (existingRow && (existingRow.data.approved === true || (auth && existingRow.data.userId === auth.uid))) {
         return;
@@ -698,7 +698,7 @@ async function authorizeWrite(
 
   // Product reviews
   if (info.topLevel === 'reviews') {
-    if (hasRole(role, ['super_admin', 'support', 'catalog'])) return;
+    if (hasRole(role, ['super_admin', 'support', 'catalog', 'editor'])) return;
     if (op.type === 'set' && !existingRow && auth && auth.emailVerified && incomingData.userId === auth.uid) {
       return;
     }
@@ -725,9 +725,14 @@ async function authorizeWrite(
     throw new DbAccessError(403, 'permission-denied', 'Ürünleri düzenlemek için yönetici yetkisi gerekir.');
   }
 
-  if (info.topLevel === 'categories' || info.topLevel === 'storeSettings' || info.topLevel === 'storePages') {
+  if (info.topLevel === 'categories') {
     if (hasRole(role, ['super_admin', 'catalog'])) return;
-    throw new DbAccessError(403, 'permission-denied', 'Katalog ve mağaza ayarları için yönetici yetkisi gerekir.');
+    throw new DbAccessError(403, 'permission-denied', 'Kategorileri düzenlemek için yönetici yetkisi gerekir.');
+  }
+
+  if (info.topLevel === 'storeSettings' || info.topLevel === 'storePages') {
+    if (hasRole(role, ['super_admin', 'catalog', 'editor'])) return;
+    throw new DbAccessError(403, 'permission-denied', 'Mağaza ayarları ve sayfalar için yönetici yetkisi gerekir.');
   }
 
   if (info.topLevel === 'coupons') {
@@ -1225,3 +1230,127 @@ export async function executeWriteOps(
     client.release();
   }
 }
+
+export async function getEffectiveStaffRole(
+  auth: VerifiedAuthUser | null,
+  primaryAdminEmail: string,
+): Promise<string | null> {
+  if (!auth || !auth.emailVerified) return null;
+  const useLocal = await shouldUseLocalFallback();
+  if (!useLocal) {
+    await ensurePostgresSchema();
+  }
+  const lookup = useLocal ? localLookup : makePgLookup(getPool());
+  return resolveAdminRole(lookup, auth, primaryAdminEmail);
+}
+
+export async function canAdminReadUsers(
+  auth: VerifiedAuthUser | null,
+  primaryAdminEmail: string,
+): Promise<boolean> {
+  const role = await getEffectiveStaffRole(auth, primaryAdminEmail);
+  return hasRole(role, ['super_admin', 'orders', 'support']);
+}
+
+export async function syncAdminRoleDoc(
+  uid: string,
+  email: string,
+  displayName: string,
+  role: 'super_admin' | 'orders' | 'catalog' | 'editor',
+): Promise<void> {
+  const validId = assertValidDocId('admins', uid);
+  const nowIso = new Date().toISOString();
+  const docData: Record<string, unknown> = {
+    uid: validId,
+    email: email.trim().toLowerCase().slice(0, 160),
+    displayName: (displayName || '').trim().slice(0, 120),
+    role,
+    createdAt: { __dbSentinel: 'timestamp', iso: nowIso },
+  };
+
+  if (await shouldUseLocalFallback()) {
+    ensureLocalSeeded();
+    let colMap = localCollections.get('admins');
+    if (!colMap) {
+      colMap = new Map<string, DbDocumentRow>();
+      localCollections.set('admins', colMap);
+    }
+    const existing = colMap.get(validId);
+    colMap.set(validId, {
+      id: validId,
+      collection: 'admins',
+      data: existing ? { ...existing.data, ...docData, createdAt: existing.data.createdAt ?? docData.createdAt } : docData,
+      createdAt: existing ? existing.createdAt : nowIso,
+      updatedAt: nowIso,
+    });
+    return;
+  }
+
+  await ensurePostgresSchema();
+  await getPool().query(
+    `INSERT INTO app_documents (collection, id, data, created_at, updated_at)
+     VALUES ('admins', $1, $2::jsonb, NOW(), NOW())
+     ON CONFLICT (collection, id)
+     DO UPDATE SET
+       data = jsonb_set(
+         jsonb_set(app_documents.data, '{role}', to_jsonb($3::text), true),
+         '{displayName}', to_jsonb($4::text), true
+       ),
+       updated_at = NOW()`,
+    [validId, JSON.stringify(docData), role, docData.displayName],
+  );
+}
+
+export async function deleteAdminRoleDoc(uid: string): Promise<void> {
+  const validId = assertValidDocId('admins', uid);
+  if (await shouldUseLocalFallback()) {
+    ensureLocalSeeded();
+    localCollections.get('admins')?.delete(validId);
+    return;
+  }
+  await ensurePostgresSchema();
+  await getPool().query(`DELETE FROM app_documents WHERE collection = 'admins' AND id = $1`, [validId]);
+}
+
+export async function upsertInitialUserProfile(userId: string, fullName: string): Promise<void> {
+  const validId = assertValidDocId('users', userId);
+  const nowIso = new Date().toISOString();
+  const profileData: Record<string, unknown> = {
+    uid: validId,
+    fullName: (fullName || 'Üye').trim().slice(0, 120) || 'Üye',
+    phone: '',
+    city: '',
+    address: '',
+    postalCode: '',
+    createdAt: { __dbSentinel: 'timestamp', iso: nowIso },
+    updatedAt: { __dbSentinel: 'timestamp', iso: nowIso },
+  };
+
+  if (await shouldUseLocalFallback()) {
+    ensureLocalSeeded();
+    let colMap = localCollections.get('users');
+    if (!colMap) {
+      colMap = new Map<string, DbDocumentRow>();
+      localCollections.set('users', colMap);
+    }
+    if (!colMap.has(validId)) {
+      colMap.set(validId, {
+        id: validId,
+        collection: 'users',
+        data: profileData,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+    }
+    return;
+  }
+
+  await ensurePostgresSchema();
+  await getPool().query(
+    `INSERT INTO app_documents (collection, id, data, created_at, updated_at)
+     VALUES ('users', $1, $2::jsonb, NOW(), NOW())
+     ON CONFLICT (collection, id) DO NOTHING`,
+    [validId, JSON.stringify(profileData)],
+  );
+}
+

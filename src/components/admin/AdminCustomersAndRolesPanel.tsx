@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { User } from '../../lib/authClient';
+import {
+  assignAdminRole,
+  fetchAuthStatus,
+  fetchRegisteredUsers,
+  removeAdminRole,
+  type RegisteredUserAccount,
+  type User,
+} from '../../lib/authClient';
 import {
   collection,
-  deleteDoc,
   doc,
   getDocs,
   limit,
@@ -10,7 +16,6 @@ import {
   query,
   serverTimestamp,
   setDoc,
-  updateDoc,
 } from '../../lib/firestoreCompat';
 import {
   AlertCircle,
@@ -75,11 +80,13 @@ interface UnifiedCustomer {
   key: string;
   isGuest: boolean;
   uid?: string;
+  email?: string;
   fullName: string;
   phone: string;
   city: string;
   address: string;
   postalCode: string;
+  registeredAt?: Date | null;
   orderCount: number;
   totalSpent: number;
   lastOrderDate: Date | null;
@@ -119,6 +126,8 @@ export function AdminCustomersAndRolesPanel({
   const [customerFilter, setCustomerFilter] = useState<'all' | 'registered' | 'guest' | 'reviewed'>('all');
   const [tagFilter, setTagFilter] = useState<string>('Tümü');
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
+  const [registeredAccounts, setRegisteredAccounts] = useState<RegisteredUserAccount[]>([]);
+  const [primaryAdminEmail, setPrimaryAdminEmail] = useState<string>('');
   const [customerReviews, setCustomerReviews] = useState<ReviewRecord[]>([]);
   const [admins, setAdmins] = useState<AdminAccountRecord[]>([]);
   const [notesByKey, setNotesByKey] = useState<Record<string, CustomerNoteRecord>>({});
@@ -161,19 +170,28 @@ export function AdminCustomersAndRolesPanel({
     setLoading(true);
     setErrorMsg('');
     try {
-      const [usersSnap, notesSnap, reviewsSnap, adminsSnap] = await Promise.all([
-        getDocs(query(collection(db, 'users'), limit(500))),
-        getDocs(query(collection(db, 'customerNotes'), limit(500))).catch(() => null),
-        getDocs(query(collection(db, 'reviews'), limit(600))).catch(() => null),
-        canManageRoles
-          ? getDocs(query(collection(db, 'admins'), orderBy('createdAt', 'desc')))
-          : Promise.resolve(null),
-      ]);
+      const [usersSnap, fetchedAccounts, authStatusRes, notesSnap, reviewsSnap, adminsSnap] =
+        await Promise.all([
+          getDocs(query(collection(db, 'users'), limit(500))),
+          fetchRegisteredUsers().catch(() => [] as RegisteredUserAccount[]),
+          fetchAuthStatus().catch(() => null),
+          getDocs(query(collection(db, 'customerNotes'), limit(500))).catch(() => null),
+          getDocs(query(collection(db, 'reviews'), limit(600))).catch(() => null),
+          canManageRoles
+            ? getDocs(query(collection(db, 'admins'), orderBy('createdAt', 'desc'))).catch(() => null)
+            : Promise.resolve(null),
+        ]);
+      setRegisteredAccounts(fetchedAccounts);
+      if (authStatusRes?.primaryAdminEmailHint) {
+        setPrimaryAdminEmail(authStatusRes.primaryAdminEmailHint);
+      }
 
-      const loadedUsers: UserProfile[] = usersSnap.docs.map((d) => {
+      const usersByUid = new Map<string, UserProfile>();
+      for (const d of usersSnap.docs) {
         const data = d.data();
-        return {
-          uid: String(data.uid ?? d.id),
+        const uid = String(data.uid ?? d.id);
+        usersByUid.set(uid, {
+          uid,
           fullName: String(data.fullName ?? 'Üye'),
           phone: String(data.phone ?? ''),
           city: String(data.city ?? ''),
@@ -181,8 +199,39 @@ export function AdminCustomersAndRolesPanel({
           postalCode: String(data.postalCode ?? ''),
           createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : null,
           updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate() : null,
-        };
-      });
+        });
+      }
+
+      for (const acc of fetchedAccounts) {
+        if (!acc.uid) continue;
+        const accCreated = acc.createdAt ? new Date(acc.createdAt) : null;
+        const validCreated =
+          accCreated && Number.isFinite(accCreated.getTime()) ? accCreated : null;
+        const existing = usersByUid.get(acc.uid);
+        if (existing) {
+          existing.email = acc.email || existing.email;
+          if ((!existing.fullName || existing.fullName === 'Üye') && acc.displayName) {
+            existing.fullName = acc.displayName;
+          }
+          if (!existing.createdAt && validCreated) {
+            existing.createdAt = validCreated;
+          }
+        } else if (acc.role === 'customer') {
+          usersByUid.set(acc.uid, {
+            uid: acc.uid,
+            email: acc.email,
+            fullName: acc.displayName || acc.email.split('@')[0] || 'Üye',
+            phone: '',
+            city: '',
+            address: '',
+            postalCode: '',
+            createdAt: validCreated,
+            updatedAt: validCreated,
+          });
+        }
+      }
+
+      const loadedUsers: UserProfile[] = Array.from(usersByUid.values());
 
       const loadedNotes: Record<string, CustomerNoteRecord> = {};
       if (notesSnap) {
@@ -226,22 +275,38 @@ export function AdminCustomersAndRolesPanel({
           })
         : [];
 
-      const loadedAdmins: AdminAccountRecord[] = adminsSnap
-        ? adminsSnap.docs.map((d) => {
-            const data = d.data();
-            const role: AdminRole = VALID_ADMIN_ROLES.includes(data.role)
-              ? data.role
-              : 'super_admin';
-            return {
-              id: d.id,
-              uid: String(data.uid ?? d.id),
-              email: String(data.email ?? ''),
-              displayName: data.displayName ? String(data.displayName) : undefined,
-              role,
-              createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : null,
-            };
-          })
-        : [];
+      const adminsByUid = new Map<string, AdminAccountRecord>();
+      if (adminsSnap) {
+        for (const d of adminsSnap.docs) {
+          const data = d.data();
+          const role: AdminRole = VALID_ADMIN_ROLES.includes(data.role)
+            ? data.role
+            : 'super_admin';
+          const uid = String(data.uid ?? d.id);
+          adminsByUid.set(uid, {
+            id: uid,
+            uid,
+            email: String(data.email ?? ''),
+            displayName: data.displayName ? String(data.displayName) : undefined,
+            role,
+            createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : null,
+          });
+        }
+      }
+      for (const acc of fetchedAccounts) {
+        if (VALID_ADMIN_ROLES.includes(acc.role as AdminRole)) {
+          const created = acc.createdAt ? new Date(acc.createdAt) : null;
+          adminsByUid.set(acc.uid, {
+            id: acc.uid,
+            uid: acc.uid,
+            email: acc.email,
+            displayName: acc.displayName || adminsByUid.get(acc.uid)?.displayName,
+            role: acc.role as AdminRole,
+            createdAt: created && Number.isFinite(created.getTime()) ? created : null,
+          });
+        }
+      }
+      const loadedAdmins: AdminAccountRecord[] = Array.from(adminsByUid.values());
 
       setProfiles(loadedUsers);
       setNotesByKey(loadedNotes);
@@ -324,11 +389,13 @@ export function AdminCustomersAndRolesPanel({
         key: p.uid,
         isGuest: false,
         uid: p.uid,
+        email: p.email,
         fullName: p.fullName || 'Üye',
         phone: p.phone,
         city: p.city,
         address: p.address,
         postalCode: p.postalCode,
+        registeredAt: p.createdAt ?? null,
         orderCount: 0,
         totalSpent: 0,
         lastOrderDate: null,
@@ -420,7 +487,9 @@ export function AdminCustomersAndRolesPanel({
     return Array.from(map.values()).sort((a, b) => {
       if (b.totalSpent !== a.totalSpent) return b.totalSpent - a.totalSpent;
       if (b.reviewCount !== a.reviewCount) return b.reviewCount - a.reviewCount;
-      return (b.lastOrderDate?.getTime() ?? 0) - (a.lastOrderDate?.getTime() ?? 0);
+      const bTime = b.lastOrderDate?.getTime() ?? b.registeredAt?.getTime() ?? 0;
+      const aTime = a.lastOrderDate?.getTime() ?? a.registeredAt?.getTime() ?? 0;
+      return bTime - aTime;
     });
   }, [profiles, orders, customerReviews]);
 
@@ -447,7 +516,7 @@ export function AdminCustomersAndRolesPanel({
       if (!q) return true;
       const tagsText = (notesByKey[c.key]?.tags ?? []).join(' ');
       const noteText = notesByKey[c.key]?.note ?? '';
-      return `${c.fullName} ${c.phone} ${c.city} ${c.key} ${tagsText} ${noteText}`
+      return `${c.fullName} ${c.email ?? ''} ${c.phone} ${c.city} ${c.key} ${tagsText} ${noteText}`
         .toLocaleLowerCase('tr-TR')
         .includes(q);
     });
@@ -525,6 +594,7 @@ export function AdminCustomersAndRolesPanel({
   const handleExportCustomersCsv = () => {
     const headers = [
       'Müşteri',
+      'E-posta',
       'Tip',
       'Telefon',
       'Şehir',
@@ -540,6 +610,7 @@ export function AdminCustomersAndRolesPanel({
       const crm = notesByKey[c.key];
       return [
         c.fullName,
+        c.email ?? '',
         c.isGuest ? 'Misafir' : 'Üye',
         c.phone,
         c.city,
@@ -581,35 +652,38 @@ export function AdminCustomersAndRolesPanel({
     setErrorMsg('');
     const uid = newAdmin.uid.trim();
     const email = newAdmin.email.trim().toLowerCase();
-    if (!VALID_ID_REGEX.test(uid)) {
-      setErrorMsg('Geçerli bir Firebase UID girin.');
+    if (!uid && !email.includes('@')) {
+      setErrorMsg('Listeden bir üye seçin veya kayıtlı e-posta adresi girin.');
       return;
     }
-    if (!email.includes('@')) {
-      setErrorMsg('Geçerli bir e-posta adresi girin.');
+    if (uid && !VALID_ID_REGEX.test(uid)) {
+      setErrorMsg('Geçerli bir kullanıcı UID girin.');
       return;
     }
     setSavingAdmin(true);
     try {
-      await setDoc(doc(db, 'admins', uid), {
-        uid,
-        email: email.slice(0, 160),
-        displayName: newAdmin.displayName.trim().slice(0, 120),
+      const updated = await assignAdminRole({
+        uid: uid || undefined,
+        email: email || undefined,
+        displayName: newAdmin.displayName.trim().slice(0, 120) || undefined,
         role: newAdmin.role,
-        createdAt: serverTimestamp(),
       });
       await logAdminAction(user, {
         action: 'admin_added',
         targetType: 'admin',
-        targetId: uid,
-        summary: `Yönetici eklendi: ${email} (${ADMIN_ROLE_LABELS[newAdmin.role]})`,
+        targetId: updated.uid,
+        summary: `Yönetici eklendi: ${updated.email} (${ADMIN_ROLE_LABELS[newAdmin.role]})`,
       });
       setNewAdmin({ uid: '', email: '', displayName: '', role: 'orders' });
       setAddFormOpen(false);
-      setFeedback('Yeni yönetici kaydı eklendi.');
+      setFeedback('Yeni yönetici yetkisi veritabanına kaydedildi.');
       await loadData();
-    } catch {
-      setErrorMsg('Yönetici eklenemedi. UID veya yetki ayarlarını kontrol edin.');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Yönetici eklenemedi. Kullanıcının sistemde kayıtlı olduğundan emin olun.',
+      );
     } finally {
       setSavingAdmin(false);
     }
@@ -619,7 +693,9 @@ export function AdminCustomersAndRolesPanel({
     if (!canManageRoles) return;
     setErrorMsg('');
     try {
-      await updateDoc(doc(db, 'admins', admin.id), {
+      await assignAdminRole({
+        uid: admin.uid,
+        email: admin.email,
         displayName: (admin.displayName ?? '').slice(0, 120),
         role: nextRole,
       });
@@ -631,20 +707,22 @@ export function AdminCustomersAndRolesPanel({
       });
       setAdmins((prev) => prev.map((a) => (a.id === admin.id ? { ...a, role: nextRole } : a)));
       setFeedback('Yönetici rolü güncellendi.');
-    } catch {
-      setErrorMsg('Rol güncellenemedi.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error && err.message ? err.message : 'Rol güncellenemedi.');
     }
   };
 
   const handleRemoveAdmin = async (admin: AdminAccountRecord) => {
     if (!canManageRoles) return;
-    if (admin.uid === user.uid || admin.email.toLowerCase() === 'cnk666@gmail.com') {
+    const isProtectedPrimary =
+      primaryAdminEmail && admin.email.toLowerCase() === primaryAdminEmail.toLowerCase();
+    if (admin.uid === user.uid || isProtectedPrimary) {
       setErrorMsg('Kendi yönetici hesabınızı veya ana yöneticiyi kaldıramazsınız.');
       return;
     }
     setErrorMsg('');
     try {
-      await deleteDoc(doc(db, 'admins', admin.id));
+      await removeAdminRole(admin.uid);
       await logAdminAction(user, {
         action: 'admin_removed',
         targetType: 'admin',
@@ -653,9 +731,9 @@ export function AdminCustomersAndRolesPanel({
       });
       setConfirmRemoveId(null);
       setAdmins((prev) => prev.filter((a) => a.id !== admin.id));
-      setFeedback('Yönetici yetkisi kaldırıldı.');
-    } catch {
-      setErrorMsg('Yönetici kaldırılamadı.');
+      setFeedback('Yönetici yetkisi kaldırıldı ve hesap müşteri rolüne döndürüldü.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error && err.message ? err.message : 'Yönetici kaldırılamadı.');
     }
   };
 
@@ -898,6 +976,11 @@ export function AdminCustomersAndRolesPanel({
                                 {c.isGuest ? 'Misafir' : 'Üye'}
                               </span>
                             </div>
+                            {c.email && (
+                              <p className="text-[11px] text-[#64748B] mt-0.5 truncate max-w-[220px]">
+                                {c.email}
+                              </p>
+                            )}
                           </td>
                           <td className="py-3 px-3 text-[#475569]">
                             {c.city || '—'}
@@ -1006,17 +1089,44 @@ export function AdminCustomersAndRolesPanel({
                 <div>
                   <h3 className="text-sm font-semibold text-[#0F172A]">Yeni Yönetici Yetkisi</h3>
                   <p className="text-xs text-[#64748B] mt-0.5">
-                    Kullanıcının UID bilgisini Müşteri CRM sekmesindeki UID butonundan
-                    kopyalayabilirsiniz.
+                    Veritabanında kayıtlı bir üyeyi seçin veya e-posta / UID bilgisi girin.
                   </p>
                 </div>
+                {registeredAccounts.filter((acc) => acc.role === 'customer').length > 0 && (
+                  <select
+                    value={newAdmin.uid}
+                    onChange={(e) => {
+                      const picked = registeredAccounts.find((a) => a.uid === e.target.value);
+                      if (picked) {
+                        setNewAdmin((p) => ({
+                          ...p,
+                          uid: picked.uid,
+                          email: picked.email,
+                          displayName: picked.displayName || '',
+                        }));
+                      } else {
+                        setNewAdmin((p) => ({ ...p, uid: '', email: '', displayName: '' }));
+                      }
+                    }}
+                    className={`${inputClass} cursor-pointer`}
+                  >
+                    <option value="">Kayıtlı üyelerden seçin (isteğe bağlı)…</option>
+                    {registeredAccounts
+                      .filter((acc) => acc.role === 'customer')
+                      .map((acc) => (
+                        <option key={acc.uid} value={acc.uid}>
+                          {acc.displayName ? `${acc.displayName} — ` : ''}
+                          {acc.email}
+                        </option>
+                      ))}
+                  </select>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <input
                     type="text"
                     value={newAdmin.uid}
                     onChange={(e) => setNewAdmin((p) => ({ ...p, uid: e.target.value }))}
-                    placeholder="Firebase UID"
-                    required
+                    placeholder="Kullanıcı UID (isteğe bağlı)"
                     className={`${inputClass} font-mono`}
                   />
                   <input
@@ -1084,7 +1194,9 @@ export function AdminCustomersAndRolesPanel({
               <div className="px-5 py-3.5 bg-[#F8FAFC] flex items-center justify-between gap-2 text-xs">
                 <span className="text-[#475569]">
                   Ana Sistem Yöneticisi:{' '}
-                  <strong className="text-[#0F172A]">cnk666@gmail.com</strong>
+                  <strong className="text-[#0F172A]">
+                    {primaryAdminEmail || user.email || '—'}
+                  </strong>
                 </span>
                 <span className="font-medium text-[#16A34A]">Tam Yönetici · Korumalı</span>
               </div>
@@ -1095,8 +1207,10 @@ export function AdminCustomersAndRolesPanel({
                 </p>
               ) : (
                 admins.map((a) => {
-                  const isProtected =
-                    a.uid === user.uid || a.email.toLowerCase() === 'cnk666@gmail.com';
+                  const isProtectedPrimary =
+                    Boolean(primaryAdminEmail) &&
+                    a.email.toLowerCase() === primaryAdminEmail.toLowerCase();
+                  const isProtected = a.uid === user.uid || isProtectedPrimary;
                   return (
                     <div
                       key={a.id}
@@ -1185,6 +1299,7 @@ export function AdminCustomersAndRolesPanel({
                   </span>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#64748B]">
+                  {selectedCustomer.email && <span>{selectedCustomer.email}</span>}
                   {selectedCustomer.phone && (
                     <span className="inline-flex items-center gap-1">
                       <Phone className="h-3 w-3" /> {selectedCustomer.phone}
@@ -1194,6 +1309,11 @@ export function AdminCustomersAndRolesPanel({
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="h-3 w-3" /> {selectedCustomer.city}
                       {selectedCustomer.postalCode ? ` (${selectedCustomer.postalCode})` : ''}
+                    </span>
+                  )}
+                  {selectedCustomer.registeredAt && (
+                    <span>
+                      Kayıt: {selectedCustomer.registeredAt.toLocaleDateString('tr-TR')}
                     </span>
                   )}
                 </div>

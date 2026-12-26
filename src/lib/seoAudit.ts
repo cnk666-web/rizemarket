@@ -459,7 +459,7 @@ export function runCatalogSeoAudit(
       severity: 'warn',
       scope: 'teknik',
       title: `${customFirestoreOnlyCount} Yeni Eklenen Ürün Statik Sitemap Kapsamı Dışında`,
-      summary: '/sitemap.xml, /rss.xml ve /llms.txt henüz canlı Firestore kataloğuyla eşitlenmedi.',
+      summary: '/sitemap.xml, /rss.xml ve /llms.txt henüz canlı veritabanı kataloğuyla eşitlenmedi.',
       recommendation:
         'Bot Davet Otomasyonu bölümündeki "Kataloğu Sitemap & RSS ile Eşitle" butonunu kullanarak tüm yeni ürünleri anında dahil edin.',
     });

@@ -622,6 +622,40 @@ export function AdminView({
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [errorLogsCount, setErrorLogsCount] = useState<number>(() => getErrorLogs().length);
+  const [dbHealth, setDbHealth] = useState<{
+    mode: 'postgres' | 'local';
+    configured: boolean;
+    connected: boolean;
+    strict: boolean;
+    reason?: string;
+  } | null>(null);
+  const [dbHealthLoading, setDbHealthLoading] = useState(false);
+
+  const loadDbHealth = useCallback(async () => {
+    setDbHealthLoading(true);
+    try {
+      const res = await fetch('/api/db/health', { cache: 'no-store' });
+      if (!res.ok) throw new Error('health-check-failed');
+      const data = await res.json();
+      setDbHealth({
+        mode: data.mode === 'postgres' ? 'postgres' : 'local',
+        configured: Boolean(data.configured),
+        connected: Boolean(data.connected),
+        strict: Boolean(data.strict),
+        reason: typeof data.reason === 'string' ? data.reason : undefined,
+      });
+    } catch {
+      setDbHealth(null);
+    } finally {
+      setDbHealthLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeSection === 'settings') {
+      void loadDbHealth();
+    }
+  }, [activeSection, loadDbHealth]);
 
   useEffect(() => {
     setErrorLogsCount(getErrorLogs().length);
@@ -1565,7 +1599,7 @@ export function AdminView({
 
     const fsTargets = targets.filter((p) => p.fromFirestore);
     if (fsTargets.length === 0) {
-      setErrorMsg('Toplu işlem için seçili ürünlerin Firestore’da kayıtlı olması gerekir.');
+      setErrorMsg('Toplu işlem için seçili ürünlerin veritabanında kayıtlı olması gerekir.');
       return;
     }
 
@@ -2174,7 +2208,7 @@ export function AdminView({
         }
       }
       recordErrorLog({
-        source: 'firestore',
+        source: 'database',
         code: extractErrorCode(err),
         operation: opType,
         path: `products/${productId}`,
@@ -2952,7 +2986,7 @@ export function AdminView({
     },
     'error-logs': {
       label: 'Hata Kayıtları',
-      subtitle: 'Firestore, görsel yükleme, API ve uygulama içi hata kayıtları',
+      subtitle: 'Veritabanı, görsel yükleme, API ve uygulama içi hata kayıtları',
     },
     settings: {
       label: 'Katalog & Sistem',
@@ -3695,7 +3729,7 @@ export function AdminView({
                   </div>
                 </div>
 
-                {/* Sync Hydrated Variant Prices to Firestore Banner */}
+                {/* Sync Hydrated Variant Prices to Database Banner */}
                 {hydratedVariantProducts.length > 0 && (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#FED7AA] bg-[#FFF7ED] px-4 py-3 text-xs">
                     <div className="space-y-0.5">
@@ -3703,7 +3737,7 @@ export function AdminView({
                         {hydratedVariantProducts.length} kayıtlı ürünün gramaj / varyant fiyatları henüz veritabanına yazılmadı
                       </p>
                       <p className="text-[#7C2D12]/80">
-                        Mağazada otomatik hesaplanan tüm seçenek fiyatlarını tek tıkla Firestore’a kaydedip istediğiniz gibi düzenleyebilirsiniz.
+                        Mağazada otomatik hesaplanan tüm seçenek fiyatlarını tek tıkla veritabanına kaydedip istediğiniz gibi düzenleyebilirsiniz.
                       </p>
                     </div>
                     <button
@@ -6225,7 +6259,7 @@ export function AdminView({
             {/* ==================== 7. SETTINGS & CATALOG ==================== */}
             {activeSection === 'settings' && (
               <div className="space-y-8">
-                {/* Firestore Catalog Sync */}
+                {/* Database Catalog Sync */}
                 <div className="border border-[#E2E8F0] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5">
                     <div className="w-10 h-10 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-center text-[#0F172A] shrink-0">
@@ -6243,12 +6277,12 @@ export function AdminView({
                           }`}
                         >
                           {catalogSynced
-                            ? 'Tüm başlangıç ürünleri Firestore ile senkronize'
+                            ? 'Tüm başlangıç ürünleri veritabanı ile senkronize'
                             : 'Örnek vitrin ürünleri henüz tam aktarılmadı'}
                         </span>
                       </p>
                       <p className="text-xs text-[#64748B] tabular-nums">
-                        Firestore kayıtlı: {products.filter((p) => p.fromFirestore).length} · Toplam
+                        Veritabanında kayıtlı: {products.filter((p) => p.fromFirestore).length} · Toplam
                         görüntülenen: {products.length}
                       </p>
                     </div>
@@ -6298,6 +6332,65 @@ export function AdminView({
                       </tbody>
                     </table>
                   </div>
+                </div>
+
+                {/* Live Database Connection Status */}
+                <div className="border border-[#E2E8F0] rounded-xl p-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <div className="space-y-2">
+                    <h2 className="text-sm font-semibold text-[#0F172A]">Veritabanı Durumu</h2>
+                    {dbHealthLoading && !dbHealth ? (
+                      <p className="text-xs text-[#64748B] inline-flex items-center gap-1.5">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        Bağlantı kontrol ediliyor...
+                      </p>
+                    ) : dbHealth ? (
+                      <div className="space-y-1.5 text-xs text-[#475569]">
+                        <p className="inline-flex items-center gap-1.5 font-medium">
+                          {dbHealth.mode === 'postgres' && dbHealth.connected ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-[#16A34A]" />
+                              <span className="text-[#16A34A]">PostgreSQL Bağlı</span>
+                            </>
+                          ) : (
+                            <>
+                              <AlertTriangle className="w-3.5 h-3.5 text-[#EA580C]" />
+                              <span className="text-[#EA580C]">Yerel Önizleme Belleği</span>
+                            </>
+                          )}
+                        </p>
+                        <p>
+                          Bağlantı adresi:{' '}
+                          <strong className="text-[#0F172A]">
+                            {dbHealth.configured ? 'Tanımlı' : 'Tanımlı değil'}
+                          </strong>{' '}
+                          · Durum:{' '}
+                          <strong className="text-[#0F172A]">
+                            {dbHealth.connected ? 'Aktif' : 'Geçici mod'}
+                          </strong>{' '}
+                          · Katı mod:{' '}
+                          <strong className="text-[#0F172A]">
+                            {dbHealth.strict ? 'Açık' : 'Kapalı'}
+                          </strong>
+                        </p>
+                        {dbHealth.reason && (
+                          <p className="text-[#64748B]">Açıklama: {dbHealth.reason}</p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#8C2F2F]">
+                        Veritabanı durumu şu anda okunamadı.
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={dbHealthLoading}
+                    onClick={() => void loadDbHealth()}
+                    className="h-9 px-3.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${dbHealthLoading ? 'animate-spin' : ''}`} />
+                    Yenile
+                  </button>
                 </div>
 
                 {/* Admin Account Details */}

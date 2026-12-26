@@ -103,7 +103,7 @@ export function AdminCsvImportModal({
       };
 
       if (!matched) {
-        row.error = 'Eşleşen Firestore ürünü bulunamadı';
+        row.error = 'Eşleşen kayıtlı ürün bulunamadı';
         out.push(row);
         continue;
       }

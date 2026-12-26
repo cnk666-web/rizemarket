@@ -260,3 +260,41 @@ export async function sendEmailVerification(_user?: SelfHostedUser): Promise<voi
     await currentUser.reload();
   }
 }
+
+export interface RegisteredUserAccount {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
+  emailVerified: boolean;
+  createdAt: string;
+}
+
+export async function fetchRegisteredUsers(): Promise<RegisteredUserAccount[]> {
+  const json = await authJsonRequest<{ users?: RegisteredUserAccount[] }>('/api/admin/users', {
+    method: 'GET',
+    withAuth: true,
+  });
+  return Array.isArray(json.users) ? json.users : [];
+}
+
+export async function assignAdminRole(payload: {
+  uid?: string;
+  email?: string;
+  displayName?: string;
+  role: 'super_admin' | 'orders' | 'catalog' | 'editor';
+}): Promise<RegisteredUserAccount> {
+  const json = await authJsonRequest<{ user: RegisteredUserAccount }>('/api/admin/roles', {
+    method: 'POST',
+    withAuth: true,
+    body: payload,
+  });
+  return json.user;
+}
+
+export async function removeAdminRole(uid: string): Promise<void> {
+  await authJsonRequest<{ ok: boolean }>(`/api/admin/roles/${encodeURIComponent(uid)}`, {
+    method: 'DELETE',
+    withAuth: true,
+  });
+}

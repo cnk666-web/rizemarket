@@ -7,6 +7,7 @@ import {
   isPostgresConfigured,
   isStrictPostgresMode,
   shouldUseLocalFallback,
+  upsertInitialUserProfile,
   type VerifiedAuthUser,
 } from './postgres.ts';
 
@@ -423,6 +424,9 @@ export async function registerCustomer(
     createdAt: new Date().toISOString(),
   };
   await insertUser(userRow);
+  await upsertInitialUserProfile(userRow.id, userRow.displayName).catch((err) => {
+    console.error('[Profile Sync Warning]:', err instanceof Error ? err.message : String(err));
+  });
   const token = await createSessionForUser(userRow.id);
   return { token, user: toPublicUser(userRow) };
 }
@@ -558,6 +562,90 @@ export async function verifySessionUserBearerToken(req: Request): Promise<AuthUs
   } catch {
     return null;
   }
+}
+
+export async function listRegisteredUsers(): Promise<AuthUserRecord[]> {
+  if (await usingPostgresAuth()) {
+    await ensurePostgresSchema();
+    const res = await getPool().query(
+      `SELECT id, email, password_hash, display_name, role, email_verified, created_at
+       FROM app_users
+       ORDER BY created_at DESC
+       LIMIT 1000`,
+    );
+    return res.rows.map((r) =>
+      toPublicUser({
+        id: r.id,
+        email: r.email,
+        passwordHash: r.password_hash,
+        displayName: r.display_name || '',
+        role: normalizeRole(r.role),
+        emailVerified: Boolean(r.email_verified),
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
+      }),
+    );
+  }
+  return Array.from(localUsersById.values())
+    .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))
+    .slice(0, 1000)
+    .map(toPublicUser);
+}
+
+export async function assignUserRole(
+  target: { uid?: unknown; email?: unknown; displayName?: unknown; role?: unknown },
+  primaryAdminEmail: string,
+): Promise<AuthUserRecord> {
+  const roleRaw = typeof target.role === 'string' ? target.role.trim() : '';
+  const allowedStaffOrCustomer = new Set<AuthUserRecord['role']>([
+    'super_admin',
+    'orders',
+    'catalog',
+    'editor',
+    'customer',
+  ]);
+  if (!allowedStaffOrCustomer.has(roleRaw as AuthUserRecord['role'])) {
+    throw new DbAccessError(400, 'invalid-argument', 'Geçersiz yönetici rolü.');
+  }
+  const nextRole = roleRaw as AuthUserRecord['role'];
+  const uidInput = typeof target.uid === 'string' ? target.uid.trim() : '';
+  const emailInput = normalizeEmail(target.email);
+
+  let found: InternalUserRow | null = null;
+  if (uidInput) {
+    found = await findUserById(uidInput);
+  }
+  if (!found && emailInput) {
+    found = await findUserByEmail(emailInput);
+  }
+  if (!found) {
+    throw new DbAccessError(
+      404,
+      'user-not-found',
+      'Bu kullanıcı veritabanında kayıtlı değil. Önce kullanıcının üye olması gerekir.',
+    );
+  }
+  if (found.email.toLowerCase() === normalizeEmail(primaryAdminEmail) && nextRole !== 'super_admin') {
+    throw new DbAccessError(403, 'protected-admin', 'Ana sistem yöneticisinin rolü değiştirilemez.');
+  }
+
+  const nextDisplayName =
+    typeof target.displayName === 'string' && target.displayName.trim().length >= 2
+      ? target.displayName.trim().slice(0, 120)
+      : found.displayName;
+
+  if (await usingPostgresAuth()) {
+    await ensurePostgresSchema();
+    await getPool().query(
+      'UPDATE app_users SET role = $1, display_name = $2, updated_at = NOW() WHERE id = $3',
+      [nextRole, nextDisplayName, found.id],
+    );
+  } else {
+    found.role = nextRole;
+    found.displayName = nextDisplayName;
+    localUsersById.set(found.id, found);
+  }
+
+  return toPublicUser({ ...found, role: nextRole, displayName: nextDisplayName });
 }
 
 export function toVerifiedAuthUser(user: AuthUserRecord | null): VerifiedAuthUser | null {

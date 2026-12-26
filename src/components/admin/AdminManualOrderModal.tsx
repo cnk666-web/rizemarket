@@ -332,7 +332,7 @@ export function AdminManualOrderModal({
       onClose();
     } catch {
       setErrorMsg(
-        'Manuel sipariş kaydedilemedi. Ürünlerin Firestore’da kayıtlı olduğunu ve alanları kontrol edin.',
+        'Manuel sipariş kaydedilemedi. Ürünlerin veritabanında kayıtlı olduğunu ve alanları kontrol edin.',
       );
     } finally {
       setSubmitting(false);

@@ -178,7 +178,7 @@ export function AdminErrorLogsPanel() {
 
       {/* Info Banner */}
       <p className="text-[11px] text-[#64748B]">
-        Bu bölümde Firestore yetki/kural hataları, görsel yükleme sorunları, API ve uygulama içi
+        Bu bölümde veritabanı yetki/doğrulama hataları, görsel yükleme sorunları, API ve uygulama içi
         hatalar son 200 kayıt olarak bu tarayıcıda saklanır. Veritabanı yazma hatası olsa bile
         kayıtlar kaybolmaz.
       </p>
