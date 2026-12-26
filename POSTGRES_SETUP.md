@@ -7,6 +7,7 @@ Bu proje artık **Firebase Auth ve Firestore bağımlılığı olmadan**, tamame
 `.env.example` dosyasını `.env` olarak kopyalayıp sunucunuza göre doldurun:
 
 ```env
+GEMINI_API_KEY=sizin-gemini-api-anahtariniz
 DATABASE_URL=postgresql://rizeden:GUCLU_BIR_SIFRE@127.0.0.1:5432/rizeden
 PGSSL=false
 ADMIN_EMAIL=sizin-epostaniz@alanadi.com
@@ -14,6 +15,7 @@ ADMIN_PASSWORD=guclu-yonetici-sifreniz
 DB_STRICT_POSTGRES=true
 ```
 
+- `GEMINI_API_KEY` kendi sunucunuzda otomatik gelmez; Google AI Studio (`aistudio.google.com/apikey`) anahtarınızı `.env` dosyasına tırnaksız yazmalısınız. Google Cloud Console'da anahtar kısıtlaması açıksa `"Gemini API"` yerine **"Generative Language API"** seçili olmalıdır.
 - `ADMIN_PASSWORD` boş bırakılırsa, giriş ekranında tek seferlik **İlk Yönetici Kurulumu** formu açılır; şifreniz PostgreSQL'de `scrypt` ile özetlenerek saklanır ve kurulum otomatik olarak kilitlenir.
 - `ADMIN_PASSWORD` doldurulursa, `ADMIN_EMAIL` ile doğrudan bu şifreyle yönetici girişi yapılır ve her zaman önceliklidir.
 

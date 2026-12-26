@@ -1,11 +1,37 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import { execFile } from 'child_process';
 import crypto from 'crypto';
 import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { promisify } from 'util';
 import { GoogleGenAI } from '@google/genai';
+
+const __serverDir = path.dirname(fileURLToPath(import.meta.url));
+for (const candidateEnvPath of [
+  path.resolve(__serverDir, '.env'),
+  path.resolve(process.cwd(), '.env'),
+]) {
+  if (!fs.existsSync(candidateEnvPath)) continue;
+  dotenv.config({ path: candidateEnvPath });
+  try {
+    const parsedEnv = dotenv.parse(fs.readFileSync(candidateEnvPath, 'utf-8'));
+    const envGeminiKey = (parsedEnv.GEMINI_API_KEY || '')
+      .trim()
+      .replace(/^["']+|["']+$/g, '')
+      .trim();
+    if (
+      envGeminiKey &&
+      envGeminiKey !== 'MY_GEMINI_API_KEY' &&
+      envGeminiKey !== 'YOUR_GEMINI_API_KEY'
+    ) {
+      process.env.GEMINI_API_KEY = envGeminiKey;
+    }
+  } catch {
+    // Ignore unreadable .env
+  }
+}
 import {
   ADMIN_EMAIL,
   CATEGORIES,
@@ -1302,7 +1328,12 @@ function getAiClient(): GoogleGenAI {
   }
   return new GoogleGenAI({
     apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+        'x-goog-api-key': apiKey,
+      },
+    },
   });
 }
 
@@ -1647,7 +1678,8 @@ function handleApiError(res: Response, error: unknown, fallbackMessage: string) 
 
   if (combined.includes('GEMINI_API_KEY is not configured')) {
     return res.status(503).json({
-      error: 'Yapay zeka servisi henüz yapılandırılmadı. Lütfen Settings > Secrets panelinden projeye bağlı API anahtarını kontrol edin.',
+      error:
+        'Yapay zeka servisi henüz yapılandırılmadı. Kendi sunucunuzda proje kökündeki .env dosyasına (veya AI Studio Settings > Secrets paneline) geçerli GEMINI_API_KEY değerini ekleyip sunucuyu yeniden başlatın.',
     });
   }
   if (
@@ -1658,7 +1690,7 @@ function handleApiError(res: Response, error: unknown, fallbackMessage: string) 
   ) {
     return res.status(429).json({
       error:
-        'Yapay zeka günlük veya dakikalık istek kotası doldu. Lütfen kısa süre sonra tekrar deneyin veya Settings > Secrets panelinden faturalandırması etkin bir API anahtarı seçin.',
+        'Yapay zeka günlük veya dakikalık istek kotası doldu. Lütfen kısa süre sonra tekrar deneyin veya faturalandırması etkin bir GEMINI_API_KEY kullanın.',
     });
   }
   const errorTag = info.reason || info.upstreamStatus || (info.statusCode ? `HTTP_${info.statusCode}` : '');
@@ -1666,7 +1698,7 @@ function handleApiError(res: Response, error: unknown, fallbackMessage: string) 
 
   if (upper.includes('ACCESS_TOKEN_TYPE_UNSUPPORTED')) {
     return res.status(403).json({
-      error: `API kimlik bilgisi Gemini API tarafından desteklenmiyor${tagSuffix}. Lütfen Google Cloud projenizde Generative Language API erişimini ve Settings > Secrets panelindeki bağlı Gemini API anahtarını yenileyip sayfayı tekrar yükleyin.`,
+      error: `API anahtarı veya kimlik türü reddedildi${tagSuffix}. Sunucudaki .env dosyasında GEMINI_API_KEY değerinin doğru olduğunu, ortamda çakışan eski GOOGLE_API_KEY bulunmadığını ve Google Cloud Console > Credentials ayarlarında anahtar kısıtlamasının "Gemini API" yerine "Generative Language API" olarak seçili olduğunu kontrol edin.`,
     });
   }
   if (
@@ -1674,7 +1706,7 @@ function handleApiError(res: Response, error: unknown, fallbackMessage: string) 
     upper.includes('API KEY NOT VALID')
   ) {
     return res.status(403).json({
-      error: `API anahtarı doğrulanamadı${tagSuffix}. Lütfen Settings > Secrets panelinden projeye bağlı geçerli bir Gemini API anahtarının seçili olduğunu kontrol edin.`,
+      error: `API anahtarı doğrulanamadı${tagSuffix}. Sunucudaki .env dosyasında (GEMINI_API_KEY) veya Settings > Secrets panelinde geçerli bir Gemini API anahtarı tanımlı olduğunu kontrol edip sunucuyu yeniden başlatın.`,
     });
   }
   if (
@@ -1684,7 +1716,7 @@ function handleApiError(res: Response, error: unknown, fallbackMessage: string) 
     upper.includes('UNAUTHENTICATED')
   ) {
     return res.status(403).json({
-      error: `API anahtarı veya yetkisi doğrulanamadı${tagSuffix}. Lütfen Settings > Secrets panelindeki bağlı Gemini API anahtarını kontrol edip sayfayı yenileyin.`,
+      error: `API anahtarı veya yetkisi doğrulanamadı${tagSuffix}. Sunucudaki .env dosyasında GEMINI_API_KEY değerini kontrol edip sunucuyu yeniden başlatın.`,
     });
   }
   if (info.statusCode === 404 || upper.includes('NOT_FOUND')) {
