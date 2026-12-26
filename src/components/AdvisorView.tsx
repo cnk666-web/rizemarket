@@ -269,7 +269,7 @@ export function AdvisorView({
                                 <div
                                   className={
                                     isRizespor
-                                      ? 'rizespor-photo-frame keep-light relative rounded-lg overflow-hidden'
+                                      ? 'rizespor-photo-frame relative rounded-lg overflow-hidden'
                                       : 'relative'
                                   }
                                 >

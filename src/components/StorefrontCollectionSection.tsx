@@ -593,7 +593,7 @@ export function StorefrontCollectionSection({
         >
           {/* Seamless Woven Çaykur Rizespor Çubuklu Jersey Photo Stage */}
           <div className="p-2.5 sm:p-3">
-            <div className="relative rounded-lg overflow-hidden bg-[#FFFFFF] keep-light rizespor-photo-frame">
+            <div className="relative rounded-lg overflow-hidden bg-[#FFFFFF] rizespor-photo-frame">
               <button
                 type="button"
                 onClick={() => onOpenProduct(product)}

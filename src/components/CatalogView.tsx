@@ -201,7 +201,7 @@ function CatalogGridCard({
       <article className="group rizespor-card-unified border rounded-xl flex flex-col min-w-0">
         {/* Seamless Woven Çaykur Rizespor Çubuklu Jersey Photo Stage */}
         <div className="p-2.5 sm:p-3">
-          <div className="relative rounded-lg overflow-hidden bg-[#FFFFFF] keep-light rizespor-photo-frame">
+          <div className="relative rounded-lg overflow-hidden bg-[#FFFFFF] rizespor-photo-frame">
             <button
               type="button"
               onClick={() => onSelectProduct(product)}
@@ -651,7 +651,7 @@ function CatalogListRow({
       <article className="group rizespor-card-unified border rounded-xl flex flex-col sm:flex-row min-w-0">
         {/* Left Seamless Woven Çubuklu Jersey Photo Stage */}
         <div className="p-3 sm:p-3.5 sm:w-[172px] shrink-0 flex items-center justify-center">
-          <div className="relative w-full rounded-lg overflow-hidden bg-[#FFFFFF] keep-light rizespor-photo-frame">
+          <div className="relative w-full rounded-lg overflow-hidden bg-[#FFFFFF] rizespor-photo-frame">
             <button
               type="button"
               onClick={() => onSelectProduct(product)}
