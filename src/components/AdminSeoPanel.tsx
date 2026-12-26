@@ -104,11 +104,12 @@ export function AdminSeoPanel({
       setErrorMsg('');
       try {
         const idToken = await user.getIdToken();
+        const headers: Record<string, string> = { 'X-Requested-With': 'fetch' };
+        if (idToken) headers.Authorization = `Bearer ${idToken}`;
         const res = await fetch('/api/admin/seo-status', {
           method: 'GET',
-          headers: {
-            Authorization: `Bearer ${idToken}`,
-          },
+          headers,
+          credentials: 'same-origin',
         });
         const data = (await res.json()) as ServerSeoStatusResponse & { error?: string };
         if (!res.ok) {
@@ -148,11 +149,12 @@ export function AdminSeoPanel({
     setErrorMsg('');
     try {
       const idToken = await user.getIdToken();
+      const headers: Record<string, string> = { 'X-Requested-With': 'fetch' };
+      if (idToken) headers.Authorization = `Bearer ${idToken}`;
       const res = await fetch('/api/admin/seo-bot-logs', {
         method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${idToken}`,
-        },
+        headers,
+        credentials: 'same-origin',
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {

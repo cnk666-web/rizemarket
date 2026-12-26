@@ -145,12 +145,15 @@ export function AdminStorefrontSettingsPanel({
 
     try {
       const idToken = await user.getIdToken();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'fetch',
+      };
+      if (idToken) headers.Authorization = `Bearer ${idToken}`;
       const response = await fetch('/api/admin/delete-image', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
+        headers,
+        credentials: 'same-origin',
         body: JSON.stringify({ urls: uniqueServerUrls }),
       });
       if (!response.ok) return 0;
@@ -221,12 +224,15 @@ export function AdminStorefrontSettingsPanel({
       const optimized = await optimizeBannerImage(file);
       const idToken = await user.getIdToken();
 
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'fetch',
+      };
+      if (idToken) headers.Authorization = `Bearer ${idToken}`;
       const response = await fetch('/api/admin/upload-image', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
+        headers,
+        credentials: 'same-origin',
         body: JSON.stringify({
           imageData: optimized.dataUrl,
           productTitle: targetSlide.title.trim() || `vitrin-banner-${idx + 1}`,

@@ -100,12 +100,15 @@ export function AdminSeoAutomationCard({
     setSavingConfig(true);
     try {
       const idToken = await user.getIdToken();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'fetch',
+      };
+      if (idToken) headers.Authorization = `Bearer ${idToken}`;
       const res = await fetch('/api/admin/seo-automation/config', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
+        headers,
+        credentials: 'same-origin',
         body: JSON.stringify(patch),
       });
       const data = (await res.json()) as { error?: string };
@@ -127,12 +130,15 @@ export function AdminSeoAutomationCard({
     setRunningCycle(dryRun ? 'dry' : 'real');
     try {
       const idToken = await user.getIdToken();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'fetch',
+      };
+      if (idToken) headers.Authorization = `Bearer ${idToken}`;
       const res = await fetch('/api/admin/seo-automation/run', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
+        headers,
+        credentials: 'same-origin',
         body: JSON.stringify({ dryRun }),
       });
       const data = (await res.json()) as {
@@ -166,12 +172,15 @@ export function AdminSeoAutomationCard({
     setSyncingCatalog(true);
     try {
       const idToken = await user.getIdToken();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'fetch',
+      };
+      if (idToken) headers.Authorization = `Bearer ${idToken}`;
       const res = await fetch('/api/admin/seo-automation/sync-catalog', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
+        headers,
+        credentials: 'same-origin',
         body: JSON.stringify({
           products: products.map((p) => ({
             id: p.id,
@@ -222,11 +231,12 @@ export function AdminSeoAutomationCard({
     setRotatingKey(true);
     try {
       const idToken = await user.getIdToken();
+      const headers: Record<string, string> = { 'X-Requested-With': 'fetch' };
+      if (idToken) headers.Authorization = `Bearer ${idToken}`;
       const res = await fetch('/api/admin/seo-automation/rotate-key', {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${idToken}`,
-        },
+        headers,
+        credentials: 'same-origin',
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {

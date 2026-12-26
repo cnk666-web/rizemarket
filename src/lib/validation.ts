@@ -268,6 +268,8 @@ export function isSafeHttpUrl(raw: string): boolean {
 
 export function sanitizeSlugId(input: string, fallbackPrefix = 'item'): string {
   const normalized = input
+    .replace(/İ/g, 'i')
+    .replace(/I/g, 'i')
     .toLowerCase()
     .replace(/ğ/g, 'g')
     .replace(/ü/g, 'u')

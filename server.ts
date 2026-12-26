@@ -1341,15 +1341,21 @@ function extractAiErrorInfo(error: unknown): ExtractedAiErrorInfo {
 
   if (bodyText) {
     try {
-      const parsed = JSON.parse(bodyText) as {
-        error?: {
-          code?: unknown;
-          message?: unknown;
-          status?: unknown;
-          details?: Array<{ reason?: unknown; message?: unknown }>;
-        };
-      };
-      const inner = parsed?.error;
+      const parsedRaw = JSON.parse(bodyText) as unknown;
+      const firstEntry = Array.isArray(parsedRaw) ? parsedRaw[0] : parsedRaw;
+      const innerObj =
+        firstEntry && typeof firstEntry === 'object' && 'error' in firstEntry
+          ? (firstEntry as { error?: unknown }).error
+          : firstEntry;
+      const inner =
+        innerObj && typeof innerObj === 'object'
+          ? (innerObj as {
+              code?: unknown;
+              message?: unknown;
+              status?: unknown;
+              details?: Array<{ reason?: unknown; message?: unknown }>;
+            })
+          : null;
       if (inner) {
         if (statusCode === null && typeof inner.code === 'number') {
           statusCode = inner.code;
@@ -1403,14 +1409,36 @@ function extractAiErrorInfo(error: unknown): ExtractedAiErrorInfo {
   };
 }
 
+const FALLBACK_MODEL_NAME = 'gemini-3.5-flash-lite';
+
+function isQuotaExhaustedError(error: unknown): boolean {
+  const info = extractAiErrorInfo(error);
+  const text = info.combinedText.toUpperCase();
+  return (
+    info.statusCode === 429 ||
+    text.includes('RESOURCE_EXHAUSTED') ||
+    text.includes('TOO_MANY_REQUESTS') ||
+    text.includes('RATE LIMIT EXCEEDED')
+  );
+}
+
 function isRetryableAiError(error: unknown): boolean {
   const info = extractAiErrorInfo(error);
   const text = info.combinedText.toUpperCase();
   if (
     text.includes('API_KEY_INVALID') ||
     text.includes('API KEY NOT VALID') ||
+    text.includes('ACCESS_TOKEN_TYPE_UNSUPPORTED') ||
     text.includes('PERMISSION_DENIED') ||
+    text.includes('UNAUTHENTICATED') ||
     text.includes('GEMINI_API_KEY IS NOT CONFIGURED')
+  ) {
+    return false;
+  }
+  // Do not stall 60-100s retrying daily/free-tier quota exhaustion
+  if (
+    isQuotaExhaustedError(error) &&
+    (text.includes('PER DAY') || text.includes('FREE TIER') || text.includes('QUOTA'))
   ) {
     return false;
   }
@@ -1424,7 +1452,6 @@ function isRetryableAiError(error: unknown): boolean {
     return true;
   }
   return (
-    text.includes('RESOURCE_EXHAUSTED') ||
     text.includes('UNAVAILABLE') ||
     text.includes('DEADLINE_EXCEEDED') ||
     text.includes('INTERNAL') ||
@@ -1454,7 +1481,7 @@ type NonStreamingInteractionResult = Extract<
 async function createInteractionWithRetry(
   ai: GoogleGenAI,
   params: NonStreamingInteractionParams,
-  maxAttempts = 3,
+  maxAttempts = 2,
 ): Promise<NonStreamingInteractionResult> {
   let lastError: unknown = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -1473,9 +1500,37 @@ async function createInteractionWithRetry(
         await new Promise((resolve) => setTimeout(resolve, delayMs));
         continue;
       }
-      throw error;
+      break;
     }
   }
+
+  // If primary model hit Free Tier quota or temporary overload, fall back to gemini-3.5-flash-lite
+  const lastInfo = extractAiErrorInfo(lastError);
+  const lastUpper = lastInfo.combinedText.toUpperCase();
+  const canTryFallback =
+    params.model === MODEL_NAME &&
+    (isQuotaExhaustedError(lastError) ||
+      lastInfo.statusCode === 503 ||
+      lastUpper.includes('UNAVAILABLE'));
+
+  if (canTryFallback) {
+    const fallbackConfig = params.generation_config
+      ? { ...params.generation_config, thinking_level: 'minimal' }
+      : undefined;
+    const fallbackParams: NonStreamingInteractionParams = {
+      ...params,
+      model: FALLBACK_MODEL_NAME,
+      ...(fallbackConfig ? { generation_config: fallbackConfig } : {}),
+    };
+    const fallbackInteraction = (await ai.interactions.create(
+      fallbackParams as unknown as Parameters<GoogleGenAI['interactions']['create']>[0],
+    )) as NonStreamingInteractionResult;
+    if (fallbackInteraction.status === 'failed') {
+      throw new Error('AI_INTERACTION_FAILED');
+    }
+    return fallbackInteraction;
+  }
+
   throw lastError;
 }
 
@@ -1565,10 +1620,12 @@ function handleApiError(res: Response, error: unknown, fallbackMessage: string) 
   if (
     info.statusCode === 429 ||
     upper.includes('RESOURCE_EXHAUSTED') ||
+    upper.includes('TOO_MANY_REQUESTS') ||
     combined.includes('429')
   ) {
     return res.status(429).json({
-      error: 'Yapay zeka istek sınırına ulaşıldı. Lütfen biraz bekleyip tekrar deneyin.',
+      error:
+        'Yapay zeka günlük/dakikalık istek kotası doldu. Lütfen biraz bekleyin veya Settings > Secrets panelinden ücretli/yüksek kotalı bir API anahtarı seçin.',
     });
   }
   const errorTag = info.reason || info.upstreamStatus || (info.statusCode ? `HTTP_${info.statusCode}` : '');
@@ -1576,19 +1633,21 @@ function handleApiError(res: Response, error: unknown, fallbackMessage: string) 
 
   if (
     upper.includes('API_KEY_INVALID') ||
-    upper.includes('API KEY NOT VALID')
+    upper.includes('API KEY NOT VALID') ||
+    upper.includes('ACCESS_TOKEN_TYPE_UNSUPPORTED')
   ) {
     return res.status(403).json({
-      error: `API anahtarı doğrulanamadı${tagSuffix}. Lütfen Settings > Secrets panelinden anahtarı kontrol edin.`,
+      error: `API anahtarı doğrulanamadı${tagSuffix}. Lütfen Settings > Secrets panelinde geçerli GEMINI_API_KEY anahtarının tırnaksız ve boşluksuz kaydedildiğini kontrol edin.`,
     });
   }
   if (
     info.statusCode === 401 ||
     info.statusCode === 403 ||
-    upper.includes('PERMISSION_DENIED')
+    upper.includes('PERMISSION_DENIED') ||
+    upper.includes('UNAUTHENTICATED')
   ) {
     return res.status(403).json({
-      error: `API anahtarı veya yetkisi doğrulanamadı${tagSuffix}. Lütfen Settings > Secrets panelinde GEMINI_API_KEY değerini tırnaksız ve boşluksuz şekilde kaydedip sayfayı yenileyin.`,
+      error: `API anahtarı veya yetkisi doğrulanamadı${tagSuffix}. Lütfen Settings > Secrets panelinde GEMINI_API_KEY değerini kontrol edip sayfayı yenileyin.`,
     });
   }
   if (info.statusCode === 404 || upper.includes('NOT_FOUND')) {

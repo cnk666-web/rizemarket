@@ -483,6 +483,7 @@ export function AdminView({
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [aiIdea, setAiIdea] = useState('');
   const [aiGenerating, setAiGenerating] = useState(false);
+  const [aiError, setAiError] = useState('');
   const [saving, setSaving] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [syncingVariantPrices, setSyncingVariantPrices] = useState(false);
@@ -919,12 +920,15 @@ export function AdminView({
     const timer = setTimeout(async () => {
       try {
         const idToken = await user.getIdToken();
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'fetch',
+        };
+        if (idToken) headers.Authorization = `Bearer ${idToken}`;
         const res = await fetch('/api/admin/seo-automation/sync-catalog', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`,
-          },
+          headers,
+          credentials: 'same-origin',
           body: JSON.stringify({
             products: products.map((p) => ({
               id: p.id,
@@ -1439,6 +1443,7 @@ export function AdminView({
     });
     setEditorDirty(false);
     setAiIdea('');
+    setAiError('');
     setLastUploadStats('');
     setFeedback('');
     setErrorMsg('');
@@ -1733,12 +1738,15 @@ export function AdminView({
       for (let i = 0; i < selectedFiles.length; i += 1) {
         const file = selectedFiles[i];
         const optimized = await optimizeProductImage(file);
+        const uploadHeaders: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'fetch',
+        };
+        if (idToken) uploadHeaders.Authorization = `Bearer ${idToken}`;
         const response = await fetch('/api/admin/upload-image', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`,
-          },
+          headers: uploadHeaders,
+          credentials: 'same-origin',
           body: JSON.stringify({
             imageData: optimized.dataUrl,
             productTitle: form.title,
@@ -1747,7 +1755,13 @@ export function AdminView({
             slotNumber: slotNumbers[i],
           }),
         });
-        const data = await response.json();
+        const rawUploadText = await response.text();
+        let data: { error?: string; url?: string; bytes?: unknown; filename?: unknown } = {};
+        try {
+          data = rawUploadText ? (JSON.parse(rawUploadText) as typeof data) : {};
+        } catch {
+          data = {};
+        }
         if (!response.ok || typeof data.url !== 'string') {
           throw new Error(data.error || 'Görsel sunucuya yüklenemedi.');
         }
@@ -1931,24 +1945,38 @@ export function AdminView({
   async function handleGenerateWithAi() {
     if (!aiIdea.trim() || !user) return;
     setAiGenerating(true);
+    setAiError('');
     setErrorMsg('');
     try {
       const idToken = await user.getIdToken();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'fetch',
+      };
+      if (idToken) headers.Authorization = `Bearer ${idToken}`;
       const response = await fetch('/api/ai/generate-listing', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
+        headers,
+        credentials: 'same-origin',
         body: JSON.stringify({
           idea: aiIdea.trim(),
           targetCategory: form.category,
           availableCategories: categoryNames,
         }),
       });
-      const data = await response.json();
+      const rawText = await response.text();
+      let data: Record<string, unknown> = {};
+      try {
+        data = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
+      } catch {
+        data = {};
+      }
       if (!response.ok) {
-        throw new Error(data.error || 'Ürün metni oluşturulamadı.');
+        throw new Error(
+          typeof data.error === 'string' && data.error
+            ? data.error
+            : 'Ürün metni oluşturulamadı. Lütfen manuel olarak doldurup kaydedebilirsiniz.',
+        );
       }
       const nextPrice = Math.max(1, Math.round(Number(data.price) || 450));
       const nextStock = form.stock || 15;
@@ -1971,16 +1999,25 @@ export function AdminView({
         rawAiOptions.length > 0
           ? rawAiOptions
           : estimateVariantOptionsFromLabels(aiLabels, nextPrice, nextStock);
+      const rawTitle = String(data.title || aiIdea.trim()).trim().slice(0, 120);
+      const rawDesc = String(data.description || '').trim().slice(0, 1500);
+      const safeDesc =
+        rawDesc.length >= 10
+          ? rawDesc
+          : `${rawTitle} — Rize yöresinden özenle hazırlanmış doğal ürün.`;
+      const rawMaterial = String(data.material || '').trim().slice(0, 200);
+      const rawDimensions = String(data.dimensions || '').trim().slice(0, 120);
+      const catStr = String(data.category || '');
       setForm((prev) => ({
         ...prev,
-        title: String(data.title || '').slice(0, 120),
-        category: categoryNames.includes(data.category) ? data.category : prev.category,
+        title: rawTitle,
+        category: categoryNames.includes(catStr) ? (catStr as ProductCategory) : prev.category,
         sku: sanitizeSku(String(data.sku || '')),
         price: resolvedAiOptions[0]?.price ?? nextPrice,
         stock: prev.stock || nextStock,
-        description: String(data.description || '').slice(0, 1500),
-        material: String(data.material || '').slice(0, 200),
-        dimensions: String(data.dimensions || '').slice(0, 120),
+        description: safeDesc,
+        material: rawMaterial.length >= 2 ? rawMaterial : 'Yöresel Doğal İçerik',
+        dimensions: rawDimensions.length >= 2 ? rawDimensions : 'Standart Paket',
         badge: String(data.badge || '').slice(0, 40),
         variantsText: resolvedAiOptions.map((o) => o.label).join(', '),
         variantOptions: resolvedAiOptions,
@@ -1988,7 +2025,9 @@ export function AdminView({
       setEditorDirty(true);
       setFeedback('Ürün bilgileri ve varyant fiyatları yapay zeka ile dolduruldu. Kontrol edip kaydedebilirsiniz.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Oluşturma hatası.');
+      const msg = err instanceof Error ? err.message : 'Oluşturma hatası.';
+      setAiError(msg);
+      setErrorMsg(msg);
     } finally {
       setAiGenerating(false);
     }
@@ -1997,6 +2036,7 @@ export function AdminView({
   async function handleSaveProduct(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg('');
+    setAiError('');
     setFeedback('');
 
     const sanitizedPrice = Math.round(Number(form.price));
@@ -2288,12 +2328,15 @@ export function AdminView({
         if (orphanUrls.length > 0) {
           try {
             const idToken = await user.getIdToken();
+            const delHeaders: Record<string, string> = {
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'fetch',
+            };
+            if (idToken) delHeaders.Authorization = `Bearer ${idToken}`;
             await fetch('/api/admin/delete-image', {
               method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${idToken}`,
-              },
+              headers: delHeaders,
+              credentials: 'same-origin',
               body: JSON.stringify({ urls: orphanUrls }),
             });
           } catch {
@@ -2838,12 +2881,15 @@ export function AdminView({
       const rev = nonCancelled.reduce((s, o) => s + o.total, 0);
       const count = Math.max(totalOrdersCount, orders.length);
 
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'fetch',
+      };
+      if (idToken) headers.Authorization = `Bearer ${idToken}`;
       const response = await fetch('/api/ai/insights', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
+        headers,
+        credentials: 'same-origin',
         body: JSON.stringify({
           ordersCount: count,
           totalRevenue: rev,
@@ -5071,7 +5117,10 @@ export function AdminView({
                         <input
                           type="text"
                           value={aiIdea}
-                          onChange={(e) => setAiIdea(e.target.value)}
+                          onChange={(e) => {
+                            setAiIdea(e.target.value);
+                            if (aiError) setAiError('');
+                          }}
                           placeholder="Örn: Kestane balı 450g, Hemşin yöresi"
                           className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg bg-[#FFFFFF] border border-[#E2E8F0] focus:outline-none focus:border-[#EA580C]"
                         />
@@ -5089,6 +5138,11 @@ export function AdminView({
                           Oluştur
                         </button>
                       </div>
+                      {aiError && (
+                        <p className="text-[11px] font-medium text-[#8C2F2F] bg-[#FFFFFF] border border-[#8C2F2F]/30 rounded-lg px-3 py-2">
+                          {aiError}
+                        </p>
+                      )}
                     </div>
 
                     {/* Multi-Image Gallery Editor */}
@@ -5345,34 +5399,42 @@ export function AdminView({
                 </div>
 
                 {/* Form Action Footer */}
-                <div className="pt-5 border-t border-[#E2E8F0] flex flex-wrap items-center justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingProduct(null);
-                      setForm(EMPTY_FORM);
-                      navigateTo('products');
-                    }}
-                    className="btn-secondary px-5 py-2.5 text-xs"
-                  >
-                    Vazgeç
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={saving || uploadingImages}
-                    className="btn-primary px-6 py-2.5 text-xs inline-flex items-center gap-2 disabled:opacity-60"
-                  >
-                    {saving || uploadingImages ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Check className="w-4 h-4" />
-                    )}
-                    {uploadingImages
-                      ? 'Görsel Yükleniyor...'
-                      : editingProduct
-                        ? 'Değişiklikleri Kaydet'
-                        : 'Ürünü Kataloğa Ekle'}
-                  </button>
+                <div className="pt-5 border-t border-[#E2E8F0] space-y-3">
+                  {errorMsg && (
+                    <div className="flex items-center gap-2 rounded-lg bg-[#FFFFFF] border border-[#8C2F2F]/40 px-4 py-2.5 text-xs font-medium text-[#8C2F2F]">
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-end gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingProduct(null);
+                        setForm(EMPTY_FORM);
+                        navigateTo('products');
+                      }}
+                      className="btn-secondary px-5 py-2.5 text-xs"
+                    >
+                      Vazgeç
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving || uploadingImages}
+                      className="btn-primary px-6 py-2.5 text-xs inline-flex items-center gap-2 disabled:opacity-60"
+                    >
+                      {saving || uploadingImages ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Check className="w-4 h-4" />
+                      )}
+                      {uploadingImages
+                        ? 'Görsel Yükleniyor...'
+                        : editingProduct
+                          ? 'Değişiklikleri Kaydet'
+                          : 'Ürünü Kataloğa Ekle'}
+                    </button>
+                  </div>
                 </div>
               </form>
             )}
