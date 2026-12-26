@@ -10,7 +10,7 @@ import {
   query,
   serverTimestamp,
   updateDoc,
-} from 'firebase/firestore';
+} from '../../lib/firestoreCompat';
 import {
   AlertCircle,
   Check,

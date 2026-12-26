@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
+import { collection, getDocs, limit, orderBy, query } from '../../lib/firestoreCompat';
 import { Loader2, RefreshCw, Search } from 'lucide-react';
 import type { StockMovementReason, StockMovementRecord } from '../../types';
 import { db } from '../../lib/firebase';

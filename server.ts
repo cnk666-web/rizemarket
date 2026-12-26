@@ -27,6 +27,23 @@ import {
   syncCatalogSnapshot,
   updateAutomationConfig,
 } from './server/seoAutomation.ts';
+import {
+  checkPostgresHealth,
+  countDocuments,
+  DbAccessError,
+  ensurePostgresSchema,
+  executeWriteOps,
+  getDocumentByPath,
+  isPgConnectionError,
+  isPostgresConfigured,
+  isStrictPostgresMode,
+  queryDocuments,
+  type DbQueryPayload,
+  type DbWriteOp,
+  type VerifiedAuthUser,
+} from './server/postgres.ts';
+
+const PRIMARY_ADMIN_EMAIL = (process.env.ADMIN_EMAIL || ADMIN_EMAIL).trim();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -643,7 +660,7 @@ function decodeBase64UrlJson(segment: string): Record<string, unknown> {
   return JSON.parse(decoded) as Record<string, unknown>;
 }
 
-async function verifyAdminBearerToken(req: Request): Promise<{ uid: string; email: string } | null> {
+async function verifyFirebaseUserBearerToken(req: Request): Promise<VerifiedAuthUser | null> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.slice('Bearer '.length).trim();
@@ -675,15 +692,107 @@ async function verifyAdminBearerToken(req: Request): Promise<{ uid: string; emai
     if (typeof payload.sub !== 'string' || payload.sub.length === 0) return null;
     if (typeof payload.exp !== 'number' || payload.exp <= nowSec) return null;
     if (typeof payload.iat !== 'number' || payload.iat > nowSec + 300) return null;
-    if (payload.email_verified !== true) return null;
     if (typeof payload.email !== 'string') return null;
-    if (payload.email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) return null;
 
-    return { uid: payload.sub, email: payload.email };
+    return {
+      uid: payload.sub,
+      email: payload.email,
+      emailVerified: payload.email_verified === true,
+    };
   } catch {
     return null;
   }
 }
+
+async function verifyAdminBearerToken(req: Request): Promise<{ uid: string; email: string } | null> {
+  const user = await verifyFirebaseUserBearerToken(req);
+  if (!user || !user.emailVerified) return null;
+  if (user.email.toLowerCase() !== PRIMARY_ADMIN_EMAIL.toLowerCase()) return null;
+  return { uid: user.uid, email: user.email };
+}
+
+// ---- Self-Hosted PostgreSQL Database API Routes ----
+function sendDbError(res: Response, err: unknown): void {
+  if (err instanceof DbAccessError) {
+    res.status(err.status).json({ error: err.message, code: err.code });
+    return;
+  }
+  if (isPgConnectionError(err)) {
+    res.status(503).json({
+      error: 'PostgreSQL veritabanına şu anda bağlanılamıyor. Sunucu ve DATABASE_URL ayarlarını kontrol edin.',
+      code: 'postgres-unavailable',
+    });
+    return;
+  }
+  console.error('[PostgreSQL API Error]:', err instanceof Error ? err.message : String(err));
+  res.status(500).json({ error: 'Veritabanı işlemi sırasında bir sunucu hatası oluştu.', code: 'internal' });
+}
+
+app.get('/api/db/health', async (_req: Request, res: Response) => {
+  const health = await checkPostgresHealth();
+  res.json(health);
+});
+
+app.post('/api/db/get', async (req: Request, res: Response) => {
+  try {
+    if (!isPostgresConfigured()) {
+      res.status(503).json({ error: 'DATABASE_URL yapılandırılmamış.', code: 'postgres-unconfigured' });
+      return;
+    }
+    const authUser = await verifyFirebaseUserBearerToken(req);
+    const collectionPath = String(req.body?.collectionPath || '');
+    const docId = String(req.body?.docId || '');
+    const row = await getDocumentByPath(authUser, PRIMARY_ADMIN_EMAIL, collectionPath, docId);
+    res.json({ exists: Boolean(row), doc: row });
+  } catch (err) {
+    sendDbError(res, err);
+  }
+});
+
+app.post('/api/db/query', async (req: Request, res: Response) => {
+  try {
+    if (!isPostgresConfigured()) {
+      res.status(503).json({ error: 'DATABASE_URL yapılandırılmamış.', code: 'postgres-unconfigured' });
+      return;
+    }
+    const authUser = await verifyFirebaseUserBearerToken(req);
+    const payload = (req.body || {}) as DbQueryPayload;
+    const docs = await queryDocuments(authUser, PRIMARY_ADMIN_EMAIL, payload);
+    res.json({ docs });
+  } catch (err) {
+    sendDbError(res, err);
+  }
+});
+
+app.post('/api/db/count', async (req: Request, res: Response) => {
+  try {
+    if (!isPostgresConfigured()) {
+      res.status(503).json({ error: 'DATABASE_URL yapılandırılmamış.', code: 'postgres-unconfigured' });
+      return;
+    }
+    const authUser = await verifyFirebaseUserBearerToken(req);
+    const payload = (req.body || {}) as DbQueryPayload;
+    const count = await countDocuments(authUser, PRIMARY_ADMIN_EMAIL, payload);
+    res.json({ count });
+  } catch (err) {
+    sendDbError(res, err);
+  }
+});
+
+app.post('/api/db/write', async (req: Request, res: Response) => {
+  try {
+    if (!isPostgresConfigured()) {
+      res.status(503).json({ error: 'DATABASE_URL yapılandırılmamış.', code: 'postgres-unconfigured' });
+      return;
+    }
+    const authUser = await verifyFirebaseUserBearerToken(req);
+    const ops = Array.isArray(req.body?.ops) ? (req.body.ops as DbWriteOp[]) : [];
+    await executeWriteOps(authUser, PRIMARY_ADMIN_EMAIL, ops);
+    res.json({ ok: true });
+  } catch (err) {
+    sendDbError(res, err);
+  }
+});
 
 function detectImageFormatFromMagicBytes(buf: Buffer): { ext: 'webp' | 'jpg' | 'png'; mime: string } | null {
   if (buf.length < 12) return null;
@@ -2514,6 +2623,20 @@ function injectRouteSeo(html: string, req: Request): string {
 }
 
 async function startServer() {
+  if (isPostgresConfigured()) {
+    try {
+      await ensurePostgresSchema();
+      console.log('PostgreSQL database schema verified.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (isStrictPostgresMode()) {
+        console.error('PostgreSQL initialization warning:', msg);
+      } else {
+        console.warn('PostgreSQL unreachable in preview mode; using Firestore fallback.');
+      }
+    }
+  }
+
   if (!isProduction) {
     const { createServer } = await import('vite');
     const vite = await createServer({

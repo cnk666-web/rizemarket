@@ -11,7 +11,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
-} from 'firebase/firestore';
+} from './lib/firestoreCompat';
 import { Footer } from './components/Footer';
 import type {
   ActiveView,

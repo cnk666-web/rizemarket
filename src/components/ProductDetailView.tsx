@@ -26,7 +26,7 @@ import type { CartItem, Product, ProductCategory } from '../types';
 import { FREE_SHIPPING_THRESHOLD } from '../data/seedCatalog';
 import { formatTRY } from '../lib/firebase';
 import { getProductGallery } from '../lib/productGallery';
-import { collection, getDocs, limit, query, where } from 'firebase/firestore';
+import { collection, getDocs, limit, query, where } from '../lib/firestoreCompat';
 import { db } from '../lib/firebase';
 import { getDemoReviewsForProduct, loadUserReviews } from '../lib/accountData';
 import { ProductReviewsTab } from './ProductReviewsTab';

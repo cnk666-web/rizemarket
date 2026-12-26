@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
-import { doc, increment, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, increment, serverTimestamp, writeBatch } from '../../lib/firestoreCompat';
 import { AlertCircle, Loader2, Plus, Trash2, X } from 'lucide-react';
 import type {
   InvoiceType,

@@ -1,5 +1,5 @@
 import type { User } from 'firebase/auth';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, serverTimestamp } from './firestoreCompat';
 import { db } from './firebase';
 
 export interface AdminAuditPayload {

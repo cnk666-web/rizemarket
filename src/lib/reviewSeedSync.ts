@@ -7,7 +7,7 @@ import {
   query,
   serverTimestamp,
   writeBatch,
-} from 'firebase/firestore';
+} from './firestoreCompat';
 import { SEED_PRODUCTS } from '../data/seedCatalog';
 import type { Product } from '../types';
 import {

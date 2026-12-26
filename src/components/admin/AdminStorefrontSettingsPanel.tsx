@@ -8,7 +8,7 @@ import {
   type FormEvent,
 } from 'react';
 import type { User } from 'firebase/auth';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, setDoc } from '../../lib/firestoreCompat';
 import {
   AlertCircle,
   ArrowDown,

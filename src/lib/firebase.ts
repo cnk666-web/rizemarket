@@ -7,7 +7,7 @@ import {
   OAuthProvider,
   TwitterAuthProvider,
 } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { doc, getDocFromServer, getFirestore } from './firestoreCompat';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { extractErrorCode, recordErrorLog } from './errorLogs';
 

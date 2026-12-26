@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
+import { collection, getDocs, limit, orderBy, query } from '../../lib/firestoreCompat';
 import { AlertCircle, Loader2, RefreshCw, Search } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import type { AdminAuditLogRecord } from '../../types';

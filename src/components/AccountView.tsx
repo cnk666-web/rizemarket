@@ -12,7 +12,7 @@ import {
   setDoc,
   updateDoc,
   where,
-} from 'firebase/firestore';
+} from '../lib/firestoreCompat';
 import {
   BadgeCheck,
   Check,

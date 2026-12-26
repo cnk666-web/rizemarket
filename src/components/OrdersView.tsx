@@ -11,7 +11,7 @@ import {
   serverTimestamp,
   where,
   writeBatch,
-} from 'firebase/firestore';
+} from '../lib/firestoreCompat';
 import {
   Check,
   CheckCircle2,

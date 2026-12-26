@@ -9,7 +9,7 @@ import {
   query,
   serverTimestamp,
   where,
-} from 'firebase/firestore';
+} from '../lib/firestoreCompat';
 import { ChevronRight, MapPin, MessageSquarePlus, Star, ThumbsUp, Trash2, X } from 'lucide-react';
 import type { Product } from '../types';
 import { db } from '../lib/firebase';

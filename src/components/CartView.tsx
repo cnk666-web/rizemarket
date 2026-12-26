@@ -9,7 +9,7 @@ import {
   serverTimestamp,
   where,
   writeBatch,
-} from 'firebase/firestore';
+} from '../lib/firestoreCompat';
 import {
   ArrowLeft,
   BadgeCheck,

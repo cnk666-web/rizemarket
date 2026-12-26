@@ -16,7 +16,7 @@ import {
   updateDoc,
   writeBatch,
   type DocumentSnapshot,
-} from 'firebase/firestore';
+} from '../lib/firestoreCompat';
 import {
   AlertTriangle,
   ArrowLeft,

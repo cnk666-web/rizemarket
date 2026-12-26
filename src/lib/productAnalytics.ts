@@ -11,7 +11,7 @@ import {
   Timestamp,
   updateDoc,
   writeBatch,
-} from 'firebase/firestore';
+} from './firestoreCompat';
 import type { Product, ProductStatRecord } from '../types';
 import { db, handleFirestoreError, OperationType } from './firebase';
 

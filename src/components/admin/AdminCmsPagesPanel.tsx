@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { collection, doc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, doc, getDocs, serverTimestamp, setDoc } from '../../lib/firestoreCompat';
 import { AlertCircle, CheckCircle2, Eye, FileText, Loader2, Save, X } from 'lucide-react';
 import type { CmsPageKey, CmsPageRecord } from '../../types';
 import { db } from '../../lib/firebase';

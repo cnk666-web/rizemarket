@@ -1,5 +1,5 @@
 import type { User } from 'firebase/auth';
-import { doc, serverTimestamp, setDoc, type WriteBatch } from 'firebase/firestore';
+import { doc, serverTimestamp, setDoc, type WriteBatch } from './firestoreCompat';
 import { db } from './firebase';
 import { sanitizeSlugId } from './validation';
 import type { StockMovementReason } from '../types';

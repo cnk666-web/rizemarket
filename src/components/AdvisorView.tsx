@@ -10,7 +10,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
-} from 'firebase/firestore';
+} from '../lib/firestoreCompat';
 import { Bookmark, Loader2, Send, Trash2 } from 'lucide-react';
 import type { ChatMessage, Product, SavedRecommendation } from '../types';
 import { db, formatTRY, handleFirestoreError, OperationType } from '../lib/firebase';

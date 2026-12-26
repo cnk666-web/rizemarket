@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, setDoc } from '../lib/firestoreCompat';
 import {
   ArrowRight,
   Check,
