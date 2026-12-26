@@ -38,7 +38,7 @@ export function applyThemeToDocument(resolved: ResolvedTheme) {
 
   const metaTheme = document.head.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', resolved === 'dark' ? '#0B1120' : '#1D4ED8');
+    metaTheme.setAttribute('content', resolved === 'dark' ? '#121212' : '#EA580C');
   }
 }
 

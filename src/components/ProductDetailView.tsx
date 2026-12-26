@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
+  ArrowRight,
   BadgeCheck,
   Check,
   ChevronLeft,
@@ -7,31 +9,48 @@ import {
   Clock,
   Heart,
   Loader2,
+  Minus,
   PackageCheck,
+  Plus,
   Share2,
   ShieldCheck,
   ShoppingBag,
-  Snowflake,
   Sparkles,
-  Store,
+  Star,
+  Trash2,
   Truck,
   X,
   ZoomIn,
 } from 'lucide-react';
-import type { Product, ProductCategory } from '../types';
+import type { CartItem, Product, ProductCategory } from '../types';
 import { FREE_SHIPPING_THRESHOLD } from '../data/seedCatalog';
 import { formatTRY } from '../lib/firebase';
 import { getProductGallery } from '../lib/productGallery';
+import { collection, getDocs, limit, query, where } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { getDemoReviewsForProduct, loadUserReviews } from '../lib/accountData';
 import { ProductReviewsTab } from './ProductReviewsTab';
 import { ProductVisual } from './ProductVisual';
+import { isWomenCraftProduct } from '../lib/womenCraft';
+import { WomenCraftBadge } from './WomenCraftBadge';
+import {
+  getPrimaryVariantLabel,
+  getProductVariantOptions,
+  getVariantCompareAtPrice,
+  getVariantOption,
+} from '../lib/productVariants';
+import { LiveViewersIndicator } from './LiveViewersIndicator';
 
 interface ProductDetailViewProps {
   product: Product;
   allProducts: Product[];
+  cart?: CartItem[];
   isWishlisted: boolean;
   onToggleWishlist: (productId: string) => void;
   onAddToCart: (product: Product, variant: string, quantity: number) => void;
+  onUpdateCartQuantity?: (productId: string, variant: string, delta: number) => void;
+  onRemoveCartItem?: (productId: string, variant: string) => void;
+  onOpenCart?: () => void;
   onBuyNow: (product: Product, variant: string, quantity: number) => void;
   onSelectProduct: (product: Product) => void;
   onSelectCategory: (category: ProductCategory) => void;
@@ -39,6 +58,8 @@ interface ProductDetailViewProps {
   onNotify: (message: string) => void;
   currentUserId?: string;
   currentUserName?: string;
+  currentUserEmailVerified?: boolean;
+  freeShippingThreshold?: number;
 }
 
 interface PairingAdviceResult {
@@ -47,7 +68,7 @@ interface PairingAdviceResult {
   pairingSuggestions: string[];
 }
 
-type InfoTab = 'description' | 'specs' | 'care' | 'shipping' | 'reviews' | 'ai';
+type InfoTab = 'description' | 'specs' | 'care' | 'shipping' | 'ai';
 
 interface CategoryGuide {
   originNote: string;
@@ -128,14 +149,154 @@ const CATEGORY_GUIDES: Record<ProductCategory, CategoryGuide> = {
     assuranceText: 'Özenli hediye kutusunda ve koruyucu ambalajla gönderilir.',
     quickPrompts: ['Hediye notu ve sunum', 'Temizlik ve bakım', 'Sofra düzeni önerisi'],
   },
+  'Taze Meyve': {
+    originNote: 'Rize’nin Derepazarı, Pazar, Ardeşen ve İkizdere bahçelerinden dalından günlük hasat.',
+    storageTitle: 'Taze Muhafaza',
+    storageText:
+      'Meyvelerinizi teslim aldıktan sonra kutusundan çıkarıp serin, havadar bir ortamda veya buzdolabının sebzelik gözünde saklayınız.',
+    serveTitle: 'Olgunlaştırma & Tüketim',
+    serveText:
+      'Kivi ve cennet hurmasını oda sıcaklığında 2–3 gün bekletip yumuşadığında tüketebilirsiniz; mandalina, likapa ve karayemiş doğrudan tüketime hazırdır.',
+    shelfLifeTitle: 'Doğal Bahçe Hasadı',
+    shelfLifeText:
+      'Hiçbir kimyasal mumlama veya koruyucu kaplama uygulanmadığı için tazeliğini korumak adına 5–7 gün içinde tüketilmesi önerilir.',
+    packagingType: 'Havalandırmalı ve darbe emici bölmeli taze meyve kasası',
+    assuranceTitle: 'Dalından Günlük Hasat',
+    assuranceText: 'Sipariş üzerine bahçeden toplanıp havalandırmalı koruyucu kasalarda kargolanır.',
+    quickPrompts: ['En lezzetli saklama yöntemi', 'Meyve salatası & kahvaltı fikri', 'Reçel veya tatlı önerisi'],
+  },
+  'Rizespor': {
+    originNote:
+      'Yeşil-mavi Rize taraftar ruhunu yansıtan atkı, bere, kupa ve aksesuar seçkisi (lisanslı formalar satışımızda yer almamaktadır).',
+    storageTitle: 'Bakım & Yıkama',
+    storageText:
+      'Triko atkı ve bere ürünlerini 30°C’de elde veya hassas programda ters çevirerek yıkayıp sererek kurutunuz.',
+    serveTitle: 'Kullanım & Hediye',
+    serveText:
+      'Maç günlerinde, deplasmanlarda veya Rizesporlu sevdiklerinize anlamlı bir hediye olarak özenli ambalajında sunulabilir.',
+    shelfLifeTitle: 'Renk & Malzeme Kalitesi',
+    shelfLifeText:
+      'Seramik kupa ve mine kaplama metal aksesuarların parlaklığını uzun süre koruması için elde nazikçe temizlenmesi tavsiye edilir.',
+    packagingType: 'Darbe korumalı özel taraftar gönderi kutusu',
+    assuranceTitle: 'Özenli Taraftar Paketleme',
+    assuranceText: 'Kırılmaya ve ezilmeye karşı koruyucu kutuda özenle paketlenerek gönderilir.',
+    quickPrompts: ['Maç günü kombin önerisi', 'Taraftar hediye seti fikri', 'Uzun ömürlü bakım ipucu'],
+  },
+  'Yöresel Tatlı & Fırın': {
+    originNote: 'Rize’nin coğrafi işaretli taş fırın ve geleneksel el açması tatlı ustalarından günlük üretim.',
+    storageTitle: 'Tazelik & Muhafaza',
+    storageText:
+      'Laz böreğini buzdolabında muhafaza ediniz; Rize simidi, enişte lokumu ve mısır ekmeğini kapalı ambalajda serin yerde saklayınız.',
+    serveTitle: 'Isıtma & Servis Önerisi',
+    serveText:
+      'Rize simidi ve mısır ekmeğini servis öncesi fırında 2–3 dakika ısıtarak ilk piştiği çıtırlığa kavuşturabilirsiniz.',
+    shelfLifeTitle: 'Katkısız Fırın Lezzeti',
+    shelfLifeText:
+      'Koruyucu içermediği için fırın ürünlerini taze olarak tüketebilir ya da mısır ekmeğini dilimleyip dondurucuda saklayabilirsiniz.',
+    packagingType: 'Gıdaya uygun taze koruma ve darbe dayanımlı fırın kutusu',
+    assuranceTitle: 'Günlük Taze Üretim',
+    assuranceText: 'Taze hazırlanıp koruyucu özel kutusuyla özenle gönderilir.',
+    quickPrompts: ['Çay saati sunum önerisi', 'Isıtma ve tazeleme ipucu', 'Yanında hangi çay gider?'],
+  },
+  'Yöresel Kiler & Turşu': {
+    originNote: 'Çayeli, Fındıklı ve Kaçkar köylerinden mevsiminde hazırlanmış geleneksel Rize kiler ürünleri.',
+    storageTitle: 'Kiler Muhafazası',
+    storageText:
+      'Kuru bakliyat, mısır unu ve kurutulmuş bitkileri güneş görmeyen serin, kuru ortamda; açılmış turşu kavanozlarını buzdolabında saklayınız.',
+    serveTitle: 'Mutfak & Pişirme',
+    serveText:
+      'Çayeli kuru fasulyesini bir gece önceden ıslatıp köy tereyağıyla ağır ateşte pişiriniz; fasulye turşusunu soğanla kavurarak servis ediniz.',
+    shelfLifeTitle: 'Doğal Fermantasyon & Kurutma',
+    shelfLifeText:
+      'Katkı maddesi ve koruyucu içermez; geleneksel salamura ve doğal kurutma yöntemleriyle lezzetini korur.',
+    packagingType: 'Sızdırmaz darbe korumalı kiler ve kavanoz paketi',
+    assuranceTitle: 'Sızdırmaz Koruyucu Paket',
+    assuranceText: 'Cam kavanoz ve bez torba ürünler sızdırmaz korumalı kolilerde gönderilir.',
+    quickPrompts: ['Çayeli fasulyesi pişirme sırrı', 'Turşu kavurması tarifi', 'Saklama koşulları'],
+  },
 };
+
+const MEASURE_TOKEN_RE = /(\d+(?:[.,]\d+)?)\s*(kg|gr|gram|g|ml|lt|litre|l|adet|cm)\b/i;
+
+function normalizeMeasureUnit(rawUnit: string): string {
+  const lower = rawUnit.toLocaleLowerCase('tr-TR');
+  if (lower === 'gr' || lower === 'gram') return 'g';
+  if (lower === 'lt' || lower === 'litre') return 'L';
+  return lower;
+}
+
+function resolveVariantDimensions(
+  baseDimensions: string | undefined,
+  selectedVariant: string,
+  defaultVariant: string,
+): string {
+  const dims = (baseDimensions || '').trim();
+  const variant = selectedVariant.trim();
+  if (!dims) return variant;
+  if (!variant || variant === 'Standart') return dims;
+
+  const variantMeasure = variant.match(MEASURE_TOKEN_RE);
+  const dimsMeasure = dims.match(MEASURE_TOKEN_RE);
+
+  let result = dims;
+
+  if (variantMeasure) {
+    const formattedMeasure = `${variantMeasure[1]} ${normalizeMeasureUnit(variantMeasure[2])}`;
+    if (dimsMeasure) {
+      result = result.replace(MEASURE_TOKEN_RE, formattedMeasure);
+    } else {
+      result = `${formattedMeasure} · ${result}`;
+    }
+  }
+
+  if (variant !== defaultVariant) {
+    const remainder = variant.replace(MEASURE_TOKEN_RE, '').trim();
+    if (remainder) {
+      const remLower = remainder.toLocaleLowerCase('tr-TR');
+      const resultLower = result.toLocaleLowerCase('tr-TR');
+      const containerKeywords = [
+        'kavanoz',
+        'paket',
+        'kutu',
+        'şişe',
+        'kalıp',
+        'teker',
+        'dilim',
+        'blok',
+        'kese',
+        'torba',
+        'kasa',
+      ];
+      const variantContainer = containerKeywords.find((kw) => remLower.includes(kw));
+      const dimsParts = result
+        .split('·')
+        .map((part) => part.trim())
+        .filter(Boolean);
+
+      if (variantContainer && !resultLower.includes(variantContainer)) {
+        if (dimsParts.length >= 2) {
+          dimsParts[dimsParts.length - 1] = remainder;
+          result = dimsParts.join(' · ');
+        } else if (variantMeasure) {
+          result = `${variantMeasure[1]} ${normalizeMeasureUnit(variantMeasure[2])} · ${remainder}`;
+        }
+      }
+    }
+  }
+
+  return result;
+}
 
 export function ProductDetailView({
   product,
   allProducts,
+  cart = [],
   isWishlisted,
   onToggleWishlist,
   onAddToCart,
+  onUpdateCartQuantity,
+  onRemoveCartItem,
+  onOpenCart,
   onBuyNow,
   onSelectProduct,
   onSelectCategory,
@@ -143,12 +304,40 @@ export function ProductDetailView({
   onNotify,
   currentUserId,
   currentUserName,
+  currentUserEmailVerified = false,
+  freeShippingThreshold = FREE_SHIPPING_THRESHOLD,
 }: ProductDetailViewProps) {
-  const [selectedVariant, setSelectedVariant] = useState(product.variants[0] || 'Standart');
+  const resolvedVariantOptions = useMemo(
+    () => getProductVariantOptions(product),
+    [product],
+  );
+  const availableVariants = useMemo(
+    () => resolvedVariantOptions.map((opt) => opt.label),
+    [resolvedVariantOptions],
+  );
+
+  const [selectedVariant, setSelectedVariant] = useState(
+    () => getPrimaryVariantLabel(product),
+  );
+  const [relatedVariantByProduct, setRelatedVariantByProduct] = useState<
+    Record<string, string>
+  >({});
   const [quantity, setQuantity] = useState(1);
+  const [justAdded, setJustAdded] = useState(false);
+  const addedTimerRef = useRef<number | null>(null);
   const [activeTab, setActiveTab] = useState<InfoTab>('description');
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [galleryDragOffsetPx, setGalleryDragOffsetPx] = useState(0);
+  const [isGalleryDragging, setIsGalleryDragging] = useState(false);
+  const galleryPointerStartRef = useRef<{
+    x: number;
+    y: number;
+    pointerId: number;
+    time: number;
+  } | null>(null);
+  const galleryAxisLockRef = useRef<'x' | 'y' | null>(null);
+  const gallerySuppressClickRef = useRef(false);
 
   const [note, setNote] = useState('');
   const [advice, setAdvice] = useState<PairingAdviceResult | null>(null);
@@ -156,12 +345,51 @@ export function ProductDetailView({
   const [adviceError, setAdviceError] = useState('');
 
   const [reviewVersion, setReviewVersion] = useState(0);
-  const reviewCount = useMemo(() => {
-    const demoCount = getDemoReviewsForProduct(product).length;
-    const userCount = loadUserReviews().filter((r) => r.productId === product.id).length;
-    return demoCount + userCount;
+  const [remoteReviewStats, setRemoteReviewStats] = useState<{
+    count: number;
+    avg: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadReviewStats() {
+      try {
+        const snap = await getDocs(
+          query(
+            collection(db, 'reviews'),
+            where('productId', '==', product.id),
+            where('approved', '==', true),
+            limit(100),
+          ),
+        );
+        if (cancelled) return;
+        if (snap.empty) {
+          setRemoteReviewStats(null);
+          return;
+        }
+        const ratings = snap.docs.map((d) => Number(d.data().rating) || 5);
+        const avg = ratings.reduce((sum, r) => sum + r, 0) / ratings.length;
+        setRemoteReviewStats({ count: ratings.length, avg });
+      } catch {
+        if (!cancelled) setRemoteReviewStats(null);
+      }
+    }
+    void loadReviewStats();
+    return () => {
+      cancelled = true;
+    };
+  }, [product.id, reviewVersion]);
+
+  const reviewSummary = useMemo(() => {
+    if (remoteReviewStats) return remoteReviewStats;
+    const demoReviews = getDemoReviewsForProduct(product);
+    const userReviews = loadUserReviews().filter((r) => r.productId === product.id);
+    const all = [...userReviews, ...demoReviews];
+    const count = all.length;
+    const avg = count > 0 ? all.reduce((sum, r) => sum + r.rating, 0) / count : 0;
+    return { count, avg };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [product, reviewVersion]);
+  }, [product, reviewVersion, remoteReviewStats]);
 
   const gallery = useMemo(() => getProductGallery(product), [product]);
   const safeImageIndex = Math.min(activeImageIndex, Math.max(0, gallery.length - 1));
@@ -171,15 +399,33 @@ export function ProductDetailView({
   };
 
   useEffect(() => {
-    setSelectedVariant(product.variants[0] || 'Standart');
+    setSelectedVariant(getPrimaryVariantLabel(product));
     setQuantity(1);
+    setJustAdded(false);
+    if (addedTimerRef.current !== null) {
+      window.clearTimeout(addedTimerRef.current);
+      addedTimerRef.current = null;
+    }
     setActiveTab('description');
     setActiveImageIndex(0);
     setZoomOpen(false);
+    setGalleryDragOffsetPx(0);
+    setIsGalleryDragging(false);
+    galleryPointerStartRef.current = null;
+    galleryAxisLockRef.current = null;
+    gallerySuppressClickRef.current = false;
     setNote('');
     setAdvice(null);
     setAdviceError('');
   }, [product]);
+
+  useEffect(() => {
+    return () => {
+      if (addedTimerRef.current !== null) {
+        window.clearTimeout(addedTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!zoomOpen) return;
@@ -196,10 +442,203 @@ export function ProductDetailView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [zoomOpen, gallery.length]);
 
-  const guide = CATEGORY_GUIDES[product.category];
-  const isOutOfStock = product.stock <= 0;
-  const lineTotal = product.price * quantity;
-  const freeShippingDiff = Math.max(0, FREE_SHIPPING_THRESHOLD - lineTotal);
+  function handleGalleryPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (gallery.length <= 1) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    galleryPointerStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      pointerId: e.pointerId,
+      time: Date.now(),
+    };
+    galleryAxisLockRef.current = null;
+    gallerySuppressClickRef.current = false;
+  }
+
+  function handleGalleryPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const start = galleryPointerStartRef.current;
+    if (!start || start.pointerId !== e.pointerId) return;
+
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+
+    if (!galleryAxisLockRef.current) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        galleryAxisLockRef.current = 'x';
+        setIsGalleryDragging(true);
+        if (e.currentTarget.setPointerCapture) {
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore capture errors on synthetic events
+          }
+        }
+      } else {
+        galleryAxisLockRef.current = 'y';
+        return;
+      }
+    }
+
+    if (galleryAxisLockRef.current === 'x') {
+      if (Math.abs(dx) > 10) {
+        gallerySuppressClickRef.current = true;
+      }
+      const atStart = safeImageIndex === 0 && dx > 0;
+      const atEnd = safeImageIndex === gallery.length - 1 && dx < 0;
+      setGalleryDragOffsetPx(atStart || atEnd ? dx * 0.3 : dx);
+    }
+  }
+
+  function finishGalleryDrag(e: React.PointerEvent<HTMLDivElement>, cancelled = false) {
+    const start = galleryPointerStartRef.current;
+    if (!start || start.pointerId !== e.pointerId) return;
+
+    const dx = e.clientX - start.x;
+    const elapsed = Date.now() - start.time;
+    const wasHorizontal = galleryAxisLockRef.current === 'x';
+
+    galleryPointerStartRef.current = null;
+    galleryAxisLockRef.current = null;
+    setIsGalleryDragging(false);
+    setGalleryDragOffsetPx(0);
+
+    if (!cancelled && wasHorizontal && gallery.length > 1) {
+      const isSwipe = Math.abs(dx) >= 40 || (Math.abs(dx) >= 24 && elapsed < 260);
+      if (isSwipe) {
+        if (dx < 0 && safeImageIndex < gallery.length - 1) {
+          setActiveImageIndex(safeImageIndex + 1);
+        } else if (dx > 0 && safeImageIndex > 0) {
+          setActiveImageIndex(safeImageIndex - 1);
+        }
+      }
+      if (Math.abs(dx) > 10) {
+        gallerySuppressClickRef.current = true;
+      }
+    }
+
+    if (e.currentTarget.releasePointerCapture) {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore release errors
+      }
+    }
+  }
+
+  function handleGalleryClick() {
+    if (gallerySuppressClickRef.current) {
+      gallerySuppressClickRef.current = false;
+      return;
+    }
+    setZoomOpen(true);
+  }
+
+  const guide = CATEGORY_GUIDES[product.category] ?? CATEGORY_GUIDES['Hediyelik Eşya'];
+  const isRizespor = product.category === 'Rizespor';
+  const isWomenCraft = isWomenCraftProduct(product);
+  const selectedVariantOption = useMemo(
+    () => getVariantOption(product, selectedVariant),
+    [product, selectedVariant],
+  );
+  const activePrice = selectedVariantOption.price;
+  const activeStock = selectedVariantOption.stock;
+  const activeCompareAtPrice = useMemo(
+    () => getVariantCompareAtPrice(product, selectedVariant),
+    [product, selectedVariant],
+  );
+  const effectiveProduct = useMemo(
+    () => ({
+      ...product,
+      price: activePrice,
+      stock: activeStock,
+      compareAtPrice: activeCompareAtPrice,
+    }),
+    [product, activePrice, activeStock, activeCompareAtPrice],
+  );
+  const hasDiscount = Boolean(activeCompareAtPrice && activeCompareAtPrice > activePrice);
+  const discountPct =
+    hasDiscount && activeCompareAtPrice
+      ? Math.round(((activeCompareAtPrice - activePrice) / activeCompareAtPrice) * 100)
+      : 0;
+  const isOutOfStock = activeStock <= 0;
+
+  const resolvedDimensions = useMemo(
+    () =>
+      resolveVariantDimensions(
+        product.dimensions,
+        selectedVariant,
+        availableVariants[0] || 'Standart',
+      ),
+    [product.dimensions, selectedVariant, availableVariants],
+  );
+
+  const cartQtyByVariant = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of cart) {
+      if (item.productId === product.id) {
+        map.set(item.variant, (map.get(item.variant) ?? 0) + item.quantity);
+      }
+    }
+    return map;
+  }, [cart, product.id]);
+
+  const inCartVariantQty = cartQtyByVariant.get(selectedVariant) ?? 0;
+  const displayedQty = inCartVariantQty > 0 ? inCartVariantQty : quantity;
+  const lineTotal = activePrice * displayedQty;
+  const freeShippingDiff = Math.max(0, freeShippingThreshold - lineTotal);
+  const shippingProgressPct =
+    freeShippingThreshold > 0
+      ? Math.min(100, Math.round((lineTotal / freeShippingThreshold) * 100))
+      : 100;
+
+  const isAtMaxCartStock = activeStock > 0 && inCartVariantQty >= activeStock;
+
+  const otherVariantsInCart = useMemo(() => {
+    const list: Array<{ variant: string; quantity: number }> = [];
+    for (const [variant, qty] of cartQtyByVariant.entries()) {
+      if (variant !== selectedVariant && qty > 0) {
+        list.push({ variant, quantity: qty });
+      }
+    }
+    return list;
+  }, [cartQtyByVariant, selectedVariant]);
+
+  const otherVariantsInCartQty = useMemo(
+    () => otherVariantsInCart.reduce((sum, entry) => sum + entry.quantity, 0),
+    [otherVariantsInCart],
+  );
+
+  const fallbackInStockVariant = useMemo(() => {
+    if (!isOutOfStock || resolvedVariantOptions.length <= 1) {
+      return null;
+    }
+    const found = resolvedVariantOptions.find(
+      (opt) => opt.label !== selectedVariant && opt.stock > 0,
+    );
+    return found ? found.label : null;
+  }, [isOutOfStock, resolvedVariantOptions, selectedVariant]);
+
+  function clearAddedFeedback() {
+    setJustAdded(false);
+    if (addedTimerRef.current !== null) {
+      window.clearTimeout(addedTimerRef.current);
+      addedTimerRef.current = null;
+    }
+  }
+
+  // Reset transient confirmation & stepper quantity when switching variant
+  useEffect(() => {
+    clearAddedFeedback();
+    setQuantity(1);
+  }, [selectedVariant]);
+
+  // Keep selected quantity within active variant's available stock
+  useEffect(() => {
+    setQuantity((prev) => Math.min(Math.max(1, prev), Math.max(1, activeStock)));
+  }, [activeStock]);
 
   const relatedProducts = useMemo(() => {
     const others = allProducts.filter((p) => p.active && p.id !== product.id);
@@ -255,324 +694,1185 @@ export function ProductDetailView({
   return (
     <div className="max-w-[1040px] mx-auto px-4 md:px-6 pt-3.5 pb-6 md:pt-4 md:pb-8 space-y-5 md:space-y-6">
       {/* Compact Hepsiburada-Style Product Showcase: small gallery left + info stack right */}
-      <section className="bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
-        <div className="grid grid-cols-1 md:grid-cols-[290px_1fr] gap-5 md:gap-6 items-start">
-          {/* Left: Compact ~290px Square Gallery + 5-Thumbnail Strip */}
-          <div className="w-full max-w-[290px] mx-auto md:mx-0 space-y-2">
-            <div className="relative w-full rounded-xl overflow-hidden border border-[#E2E8F0] bg-[#F8FAFC] group">
-              <button
-                type="button"
-                onClick={() => setZoomOpen(true)}
-                aria-label="Görseli büyüt"
-                className="w-full block cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+      <section
+        className={
+          isRizespor
+            ? 'rizespor-jersey-surface border rounded-2xl'
+            : 'bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.03)]'
+        }
+      >
+        <div className={isRizespor ? 'rizespor-jersey-veil p-5 sm:p-6' : ''}>
+          <div className="grid grid-cols-1 md:grid-cols-[350px_1fr] gap-6 items-stretch">
+            {/* Left: Compact ~350px Square Gallery + 5-Thumbnail Strip */}
+            <div className="w-full max-w-[350px] mx-auto md:mx-0 space-y-2.5">
+              <div
+                className={`relative w-full rounded-xl overflow-hidden group select-none touch-pan-y ${
+                  isRizespor
+                    ? 'bg-[#FFFFFF] keep-light rizespor-photo-frame'
+                    : 'border border-[#E2E8F0] bg-[#F8FAFC]'
+                }`}
+                onPointerDown={handleGalleryPointerDown}
+                onPointerMove={handleGalleryPointerMove}
+                onPointerUp={(e) => finishGalleryDrag(e, false)}
+                onPointerCancel={(e) => finishGalleryDrag(e, true)}
+                onDragStart={(e) => e.preventDefault()}
               >
-                <ProductVisual
-                  imageUrl={currentSlide.url}
-                  svgVariant={safeImageIndex === 0 ? product.svgVariant : ''}
-                  title={currentSlide.label}
-                  category={product.category}
-                  className="w-full aspect-square"
-                />
-              </button>
+                <button
+                  type="button"
+                  onClick={handleGalleryClick}
+                  aria-label="Görseli büyüt"
+                  className={`w-full block overflow-hidden [&_img]:pointer-events-none focus-visible:outline-none focus-visible:ring-2 ${
+                    isGalleryDragging ? 'cursor-grabbing' : 'cursor-zoom-in'
+                  } ${
+                    isRizespor ? 'focus-visible:ring-[#86EFAC]' : 'focus-visible:ring-[#EA580C]'
+                  }`}
+                >
+                  <div
+                    className={`flex w-full ${
+                      isGalleryDragging
+                        ? 'transition-none'
+                        : 'transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]'
+                    }`}
+                    style={{
+                      transform: `translateX(calc(-${safeImageIndex * 100}% + ${galleryDragOffsetPx}px))`,
+                    }}
+                  >
+                    {gallery.map((slide, idx) => (
+                      <ProductVisual
+                        key={`${slide.url}-${idx}`}
+                        imageUrl={slide.url}
+                        svgVariant={idx === 0 ? product.svgVariant : ''}
+                        title={slide.label}
+                        category={product.category}
+                        size="detail"
+                        priority={Math.abs(idx - safeImageIndex) <= 1}
+                        className="w-full shrink-0 aspect-square"
+                      />
+                    ))}
+                  </div>
+                </button>
 
-              {product.badge && safeImageIndex === 0 && (
-                <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#0F172A]/88 backdrop-blur-sm text-[#FFFFFF] text-[10px] font-medium tracking-wide">
-                  {product.badge}
-                </span>
-              )}
-
-              {gallery.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActiveImageIndex((idx) => (idx - 1 + gallery.length) % gallery.length)
+                {product.badge && safeImageIndex === 0 && (
+                  <span
+                    className={
+                      isRizespor
+                        ? 'rizespor-badge absolute top-2.5 left-2.5 px-2 py-0.5 rounded text-[10px] font-medium tracking-wide'
+                        : 'absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#0F172A]/88 backdrop-blur-sm text-[#FFFFFF] text-[10px] font-medium tracking-wide'
                     }
-                    aria-label="Önceki görsel"
-                    className="absolute left-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[#FFFFFF]/92 border border-[#E2E8F0] text-[#0F172A] shadow-xs flex items-center justify-center hover:bg-[#FFFFFF] transition-all cursor-pointer active:scale-95"
                   >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveImageIndex((idx) => (idx + 1) % gallery.length)}
-                    aria-label="Sonraki görsel"
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[#FFFFFF]/92 border border-[#E2E8F0] text-[#0F172A] shadow-xs flex items-center justify-center hover:bg-[#FFFFFF] transition-all cursor-pointer active:scale-95"
-                  >
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </>
-              )}
+                    {product.badge}
+                  </span>
+                )}
 
-              <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded bg-[#0F172A]/75 text-[#FFFFFF] text-[10px] font-medium tabular-nums">
-                {safeImageIndex + 1}/{gallery.length}
-              </span>
+                {isWomenCraft && (
+                  <WomenCraftBadge
+                    variant="overlay"
+                    className="absolute top-2.5 right-2.5"
+                  />
+                )}
 
-              <button
-                type="button"
-                onClick={() => setZoomOpen(true)}
-                aria-label="Görseli tam ekran görüntüle"
-                className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FFFFFF]/92 border border-[#E2E8F0] text-[10px] font-medium text-[#0F172A] hover:bg-[#FFFFFF] transition-colors cursor-pointer"
-              >
-                <ZoomIn className="w-3 h-3" />
-                <span>Büyüt</span>
-              </button>
+                {gallery.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveImageIndex((idx) => (idx - 1 + gallery.length) % gallery.length);
+                      }}
+                      aria-label="Önceki görsel"
+                      className="absolute left-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[#FFFFFF]/92 keep-light border border-[#E2E8F0] text-[#0F172A] keep-light shadow-xs flex items-center justify-center hover:bg-[#FFFFFF] transition-all cursor-pointer active:scale-95"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveImageIndex((idx) => (idx + 1) % gallery.length);
+                      }}
+                      aria-label="Sonraki görsel"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[#FFFFFF]/92 keep-light border border-[#E2E8F0] text-[#0F172A] keep-light shadow-xs flex items-center justify-center hover:bg-[#FFFFFF] transition-all cursor-pointer active:scale-95"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+
+                <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded bg-[#0F172A]/75 text-[#FFFFFF] text-[10px] font-medium tabular-nums">
+                  {safeImageIndex + 1}/{gallery.length}
+                </span>
+
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setZoomOpen(true);
+                  }}
+                  aria-label="Görseli tam ekran görüntüle"
+                  className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FFFFFF]/92 keep-light border border-[#E2E8F0] text-[10px] font-medium text-[#0F172A] keep-light hover:bg-[#FFFFFF] transition-colors cursor-pointer"
+                >
+                  <ZoomIn className="w-3 h-3" />
+                  <span>Büyüt</span>
+                </button>
+              </div>
+
+              {/* Compact 5-Thumbnail Strip */}
+              <div className="grid grid-cols-5 gap-2" aria-label="Ürün görselleri">
+                {gallery.map((slide, idx) => {
+                  const isSelected = idx === safeImageIndex;
+                  return (
+                    <button
+                      key={`${slide.url}-${idx}`}
+                      type="button"
+                      onMouseEnter={() => setActiveImageIndex(idx)}
+                      onFocus={() => setActiveImageIndex(idx)}
+                      onClick={() => setActiveImageIndex(idx)}
+                      aria-label={slide.label}
+                      aria-current={isSelected ? 'true' : undefined}
+                      className={`aspect-square rounded-md overflow-hidden border bg-[#FFFFFF] keep-light transition-all cursor-pointer ${
+                        isSelected
+                          ? isRizespor
+                            ? 'border-[#86EFAC] ring-2 ring-[#86EFAC]/55 opacity-100'
+                            : 'border-[#EA580C] ring-2 ring-[#EA580C]/25 opacity-100'
+                          : isRizespor
+                            ? 'border-white/30 opacity-80 hover:opacity-100 hover:border-white/75'
+                            : 'border-[#E2E8F0] opacity-75 hover:opacity-100 hover:border-[#94A3B8]'
+                      }`}
+                    >
+                      <ProductVisual
+                        imageUrl={slide.url}
+                        svgVariant={idx === 0 ? product.svgVariant : ''}
+                        title={slide.label}
+                        category={product.category}
+                        size="thumb"
+                        className="w-full h-full"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Compact 5-Thumbnail Strip */}
-            <div className="grid grid-cols-5 gap-1.5" aria-label="Ürün görselleri">
-              {gallery.map((slide, idx) => {
-                const isSelected = idx === safeImageIndex;
-                return (
+            {/* Right: Flagship Editorial Product Info & Single-Row Purchase Module */}
+            <div className="min-w-0 flex flex-col">
+              {/* 1. Brand Kicker, Share Utility, Title & Live Trust Line */}
+              <div className="space-y-2.5 pb-4 md:pb-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs min-w-0">
+                    <button
+                      type="button"
+                      onClick={onBackToStore}
+                      className={`font-semibold hover:underline cursor-pointer inline-flex items-center gap-1 whitespace-nowrap ${
+                        isRizespor ? 'text-[#86EFAC]' : 'text-[#EA580C]'
+                      }`}
+                    >
+                      <span>Rizeden.net</span>
+                      <BadgeCheck className="w-3.5 h-3.5 shrink-0" />
+                    </button>
+                    <span
+                      aria-hidden="true"
+                      className={isRizespor ? 'text-white/40' : 'text-[#CBD5E1]'}
+                    >
+                      ·
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onSelectCategory(product.category)}
+                      className={`text-xs hover:underline cursor-pointer truncate ${
+                        isRizespor ? 'text-white/90 font-medium' : 'text-[#64748B] hover:text-[#0F172A]'
+                      }`}
+                    >
+                      {product.category}
+                    </button>
+                    {isWomenCraft && <WomenCraftBadge variant="inline" className="ml-0.5" />}
+                  </div>
+
                   <button
-                    key={`${slide.url}-${idx}`}
                     type="button"
-                    onClick={() => setActiveImageIndex(idx)}
-                    aria-label={slide.label}
-                    aria-current={isSelected ? 'true' : undefined}
-                    className={`aspect-square rounded-md overflow-hidden border bg-[#FFFFFF] transition-all cursor-pointer ${
-                      isSelected
-                        ? 'border-[#1D4ED8] ring-2 ring-[#1D4ED8]/25 opacity-100'
-                        : 'border-[#E2E8F0] opacity-75 hover:opacity-100 hover:border-[#94A3B8]'
+                    onClick={handleShare}
+                    aria-label="Ürün bağlantısını paylaş"
+                    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                      isRizespor
+                        ? 'text-white/80 hover:text-white hover:bg-white/12'
+                        : 'text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9]'
                     }`}
                   >
-                    <ProductVisual
-                      imageUrl={slide.url}
-                      svgVariant={idx === 0 ? product.svgVariant : ''}
-                      title={slide.label}
-                      category={product.category}
-                      className="w-full h-full"
-                    />
+                    <Share2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Paylaş</span>
                   </button>
-                );
-              })}
+                </div>
+
+                <h1
+                  className={`font-display text-[24px] sm:text-[28px] font-semibold tracking-[-0.025em] leading-[1.18] text-balance ${
+                    isRizespor ? 'text-white' : 'text-[#0F172A]'
+                  }`}
+                >
+                  {product.title}
+                </h1>
+
+                {/* Quiet Unboxed Rating · Live Availability · SKU Row */}
+                <div
+                  className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs ${
+                    isRizespor ? 'text-white/80' : 'text-[#64748B]'
+                  }`}
+                >
+                  {reviewSummary.count > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          document
+                            .getElementById('product-reviews')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                        }
+                        className="inline-flex items-center gap-1.5 cursor-pointer group"
+                      >
+                        <span
+                          className={`inline-flex items-center gap-0.5 ${
+                            isRizespor ? 'text-[#FBBF24]' : 'text-[#EA580C]'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <Star
+                              key={star}
+                              className={`w-3.5 h-3.5 ${
+                                star <= Math.round(reviewSummary.avg)
+                                  ? 'fill-current'
+                                  : isRizespor
+                                    ? 'text-white/25'
+                                    : 'text-[#CBD5E1]'
+                              }`}
+                            />
+                          ))}
+                        </span>
+                        <span
+                          className={`font-semibold tabular-nums ${
+                            isRizespor ? 'text-white' : 'text-[#0F172A]'
+                          }`}
+                        >
+                          {reviewSummary.avg.toFixed(1).replace('.', ',')}
+                        </span>
+                        <span
+                          className={`tabular-nums group-hover:underline ${
+                            isRizespor ? 'text-white/75' : 'text-[#64748B]'
+                          }`}
+                        >
+                          ({reviewSummary.count})
+                        </span>
+                      </button>
+                      <span
+                        aria-hidden="true"
+                        className={isRizespor ? 'text-white/35' : 'text-[#CBD5E1]'}
+                      >
+                        ·
+                      </span>
+                    </>
+                  )}
+
+                  {isOutOfStock ? (
+                    <span
+                      className={`font-medium ${
+                        isRizespor ? 'text-[#FCA5A5]' : 'text-[#DC2626]'
+                      }`}
+                    >
+                      Tükendi
+                    </span>
+                  ) : (
+                    <LiveViewersIndicator
+                      product={product}
+                      variant="detail"
+                      tone={isRizespor ? 'rizespor' : 'default'}
+                      priority
+                    />
+                  )}
+
+                  {product.sku && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className={isRizespor ? 'text-white/35' : 'text-[#CBD5E1]'}
+                      >
+                        ·
+                      </span>
+                      <span className="font-mono text-[11px] tabular-nums">{product.sku}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* 2. Hairline Price & Live Shipping Threshold Band (No Nested Box) */}
+              <div
+                className={`py-4 md:py-5 border-y flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  isRizespor ? 'border-white/20' : 'border-[#E2E8F0]'
+                }`}
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                    <span
+                      className={`font-mono text-[32px] sm:text-[36px] font-bold tracking-[-0.03em] tabular-nums leading-none ${
+                        isRizespor ? 'text-white' : 'text-[#0F172A]'
+                      }`}
+                    >
+                      {formatTRY(activePrice)}
+                    </span>
+                    {hasDiscount && activeCompareAtPrice && (
+                      <>
+                        <span
+                          className={`font-mono text-sm line-through tabular-nums ${
+                            isRizespor ? 'text-white/55' : 'text-[#94A3B8]'
+                          }`}
+                        >
+                          {formatTRY(activeCompareAtPrice)}
+                        </span>
+                        <span className="text-xs font-semibold tabular-nums text-[#16A34A] dark:text-[#4ADE80]">
+                          %{discountPct} indirim
+                        </span>
+                      </>
+                    )}
+                    <span
+                      className={`text-xs ${
+                        isRizespor ? 'text-white/70' : 'text-[#64748B]'
+                      }`}
+                    >
+                      KDV dahil
+                    </span>
+                  </div>
+
+                  {!isOutOfStock && displayedQty > 1 && (
+                    <p
+                      className={`text-xs font-mono tabular-nums ${
+                        isRizespor ? 'text-white/80' : 'text-[#64748B]'
+                      }`}
+                    >
+                      {displayedQty} × {formatTRY(activePrice)} ={' '}
+                      <strong className={isRizespor ? 'text-white' : 'text-[#0F172A]'}>
+                        {formatTRY(lineTotal)}
+                      </strong>
+                    </p>
+                  )}
+                </div>
+
+                {/* Live Free-Shipping Progress Readout */}
+                <div className="sm:text-right sm:min-w-[195px] space-y-1.5">
+                  <div
+                    className={`inline-flex sm:justify-end items-center gap-1.5 text-xs font-medium ${
+                      freeShippingDiff === 0
+                        ? isRizespor
+                          ? 'text-[#86EFAC]'
+                          : 'text-[#16A34A]'
+                        : isRizespor
+                          ? 'text-white/90'
+                          : 'text-[#475569]'
+                    }`}
+                  >
+                    <Truck
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        freeShippingDiff === 0
+                          ? isRizespor
+                            ? 'text-[#86EFAC]'
+                            : 'text-[#16A34A]'
+                          : isRizespor
+                            ? 'text-[#93C5FD]'
+                            : 'text-[#EA580C]'
+                      }`}
+                    />
+                    <span className="tabular-nums">
+                      {freeShippingDiff === 0
+                        ? 'Bu siparişte kargo ücretsiz'
+                        : `Ücretsiz kargoya ${formatTRY(freeShippingDiff)} kaldı`}
+                    </span>
+                  </div>
+                  {freeShippingDiff > 0 && (
+                    <div
+                      className={`h-1 w-full rounded-full overflow-hidden ${
+                        isRizespor ? 'bg-white/20' : 'bg-[#E2E8F0]'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          isRizespor ? 'bg-[#86EFAC]' : 'bg-[#EA580C]'
+                        }`}
+                        style={{ width: `${shippingProgressPct}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 3. Tactile Variant / Gramaj Selector with Live Synchronized Net Weight */}
+              {availableVariants.length > 0 && (
+                <div className="py-4 md:py-5 md:flex-1 md:flex md:flex-col md:justify-center space-y-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <span
+                      className={`text-xs font-medium ${
+                        isRizespor ? 'text-white/85' : 'text-[#334155]'
+                      }`}
+                    >
+                      Gramaj / Seçenek
+                    </span>
+                    {resolvedDimensions && (
+                      <span
+                        className={`text-xs font-mono tabular-nums ${
+                          isRizespor ? 'text-[#86EFAC]' : 'text-[#64748B]'
+                        }`}
+                      >
+                        {resolvedDimensions}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {resolvedVariantOptions.map((optMeta) => {
+                      const variant = optMeta.label;
+                      const active = selectedVariant === variant;
+                      const optOutOfStock = optMeta.stock <= 0;
+                      const variantCartCount = cartQtyByVariant.get(variant) ?? 0;
+
+                      return (
+                        <button
+                          key={variant}
+                          type="button"
+                          onClick={() => setSelectedVariant(variant)}
+                          aria-pressed={active}
+                          className={`group relative px-3.5 py-2.5 rounded-xl border text-left transition-all duration-150 cursor-pointer active:scale-[0.985] min-w-[126px] ${
+                            optOutOfStock ? 'opacity-55' : ''
+                          } ${
+                            isRizespor
+                              ? active
+                                ? 'border-[#86EFAC] bg-[#00944E]/55 text-white shadow-[0_4px_14px_-4px_rgba(0,18,36,0.45)]'
+                                : 'border-white/22 bg-white/8 text-white/90 hover:border-white/55 hover:bg-white/16'
+                              : active
+                                ? 'border-[#EA580C] bg-[#FFF7ED] text-[#0F172A] shadow-[0_2px_10px_-4px_rgba(234,88,12,0.28)]'
+                                : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] hover:border-[#94A3B8]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`text-[13px] font-semibold whitespace-nowrap ${
+                                isRizespor
+                                  ? 'text-white'
+                                  : active
+                                    ? 'text-[#C2410C]'
+                                    : 'text-[#0F172A]'
+                              }`}
+                            >
+                              {variant}
+                            </span>
+                            {active && (
+                              <span
+                                className={`w-4 h-4 rounded-full inline-flex items-center justify-center shrink-0 ${
+                                  isRizespor
+                                    ? 'bg-[#86EFAC] text-[#003D21]'
+                                    : 'bg-[#EA580C] text-white'
+                                }`}
+                              >
+                                <Check className="w-2.5 h-2.5 stroke-[3]" />
+                              </span>
+                            )}
+                          </div>
+
+                          {(optMeta || variantCartCount > 0 || optOutOfStock) && (
+                            <div
+                              className={`mt-1 flex items-center justify-between gap-2 text-[11px] tabular-nums ${
+                                isRizespor ? 'text-white/75' : 'text-[#64748B]'
+                              }`}
+                            >
+                              {optMeta && (
+                                <span className="font-mono font-medium">
+                                  {formatTRY(optMeta.price)}
+                                </span>
+                              )}
+                              {optOutOfStock ? (
+                                <span
+                                  className={
+                                    isRizespor ? 'text-[#FCA5A5]' : 'text-[#DC2626] font-medium'
+                                  }
+                                >
+                                  Tükendi
+                                </span>
+                              ) : variantCartCount > 0 ? (
+                                <span
+                                  className={`font-medium ${
+                                    isRizespor ? 'text-[#86EFAC]' : 'text-[#16A34A]'
+                                  }`}
+                                >
+                                  Sepette ({variantCartCount})
+                                </span>
+                              ) : null}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* 4. Precision-Aligned Purchase Action Dock (All States & Breakpoints) */}
+              <div
+                className={`@container mt-auto pt-4 md:pt-5 border-t space-y-2.5 ${
+                  isRizespor ? 'border-white/20' : 'border-[#E2E8F0]'
+                }`}
+              >
+                {isOutOfStock ? (
+                  /* Out-of-Stock Dock Variations (Stale Cart Item / Switch to In-Stock Variant / Fully Sold Out) */
+                  <div
+                    className={
+                      inCartVariantQty > 0
+                        ? 'grid grid-cols-[minmax(0,1fr)_auto_44px] gap-2 items-stretch'
+                        : fallbackInStockVariant
+                          ? 'grid grid-cols-[minmax(0,1fr)_44px] @[470px]:grid-cols-[minmax(0,1fr)_auto_44px] gap-2 items-stretch'
+                          : 'grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-stretch'
+                    }
+                  >
+                    <div
+                      role="status"
+                      className={`h-11 px-3.5 rounded-xl border inline-flex items-center justify-center gap-2 text-[13px] font-medium select-none min-w-0 ${
+                        fallbackInStockVariant && inCartVariantQty === 0
+                          ? 'col-span-2 @[470px]:col-span-1'
+                          : ''
+                      } ${
+                        isRizespor
+                          ? 'border-white/22 bg-white/10 text-white/80'
+                          : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]'
+                      }`}
+                    >
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span className="truncate">
+                        {inCartVariantQty > 0
+                          ? `Tükendi (sepette ${inCartVariantQty})`
+                          : fallbackInStockVariant
+                            ? 'Bu seçenek tükendi'
+                            : 'Geçici olarak tükendi'}
+                      </span>
+                    </div>
+
+                    {inCartVariantQty > 0 && onRemoveCartItem ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearAddedFeedback();
+                          setQuantity(1);
+                          onRemoveCartItem(product.id, selectedVariant);
+                        }}
+                        className={`h-11 px-3.5 rounded-xl border text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 ${
+                          isRizespor
+                            ? 'border-[#FCA5A5]/55 bg-[#DC2626]/25 text-white hover:bg-[#DC2626] hover:border-[#FCA5A5] focus-visible:ring-[#FCA5A5]'
+                            : 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-[#FFFFFF] dark:border-[#7F1D1D]/75 dark:bg-[#2A1416] dark:text-[#FCA5A5] dark:hover:bg-[#DC2626] dark:hover:border-[#DC2626] dark:hover:text-[#FFFFFF] focus-visible:ring-[#DC2626]/40'
+                        }`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Kaldır</span>
+                      </button>
+                    ) : fallbackInStockVariant ? (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedVariant(fallbackInStockVariant)}
+                        title={`${fallbackInStockVariant} seçeneğine geç`}
+                        className={`group h-11 px-3.5 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 ${
+                          isRizespor
+                            ? 'rizespor-btn-jersey focus-visible:ring-[#86EFAC]'
+                            : 'btn-outline-accent focus-visible:ring-[#EA580C]/40 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1C1C1C]'
+                        }`}
+                      >
+                        <span>Stoktaki Seçeneğe Geç</span>
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
+                      </button>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      onClick={() => onToggleWishlist(product.id)}
+                      aria-label={isWishlisted ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                      aria-pressed={isWishlisted}
+                      title={isWishlisted ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                      className={`h-11 rounded-xl border inline-flex items-center justify-center gap-1.5 shrink-0 transition-all duration-150 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 ${
+                        !fallbackInStockVariant && inCartVariantQty === 0
+                          ? 'px-3.5 text-[13px] font-semibold whitespace-nowrap'
+                          : 'w-11'
+                      } ${
+                        isRizespor
+                          ? isWishlisted
+                            ? 'border-[#86EFAC] bg-[#00944E]/60 text-[#86EFAC] focus-visible:ring-[#86EFAC]'
+                            : 'border-white/30 bg-white/12 text-white hover:border-[#86EFAC]/75 hover:bg-white/22 focus-visible:ring-[#86EFAC]'
+                          : isWishlisted
+                            ? 'border-[#EA580C] bg-[#FFF7ED] text-[#EA580C] focus-visible:ring-[#EA580C]/40'
+                            : 'border-[#CBD5E1] bg-[#FFFFFF] text-[#475569] hover:border-[#FED7AA] hover:bg-[#FFF7ED] hover:text-[#EA580C] focus-visible:ring-[#EA580C]/40'
+                      }`}
+                    >
+                      <Heart
+                        className={`w-[17px] h-[17px] shrink-0 transition-transform duration-150 ${
+                          isWishlisted ? 'fill-current scale-105' : ''
+                        }`}
+                      />
+                      {!fallbackInStockVariant && inCartVariantQty === 0 && (
+                        <span>{isWishlisted ? 'Favorilerde' : 'Favoriye Ekle'}</span>
+                      )}
+                    </button>
+                  </div>
+                ) : (
+                  /* In-Stock Purchase Bar: Unified 4-Slot Grid for Both Not-In-Cart and Live-In-Cart States */
+                  <div className="grid grid-cols-[104px_minmax(0,1fr)_44px] @[470px]:grid-cols-[104px_minmax(0,1fr)_auto_44px] gap-2 items-stretch">
+                    {/* Slot 1: Quantity Stepper (Pre-Add Selector when 0 in cart -> Live Cart Control when >0 in cart) */}
+                    <div
+                      className={`inline-flex items-center h-11 w-[104px] rounded-xl border overflow-hidden transition-colors ${
+                        inCartVariantQty > 0
+                          ? isRizespor
+                            ? 'border-[#86EFAC]/75 bg-[#00944E]/38 text-white backdrop-blur-xs'
+                            : 'border-[#86EFAC] bg-[#F0FDF4] dark:border-[#166534] dark:bg-[#0F2418]'
+                          : isRizespor
+                            ? 'border-white/28 bg-white/10 text-white backdrop-blur-xs'
+                            : 'border-[#CBD5E1] bg-[#FFFFFF]'
+                      }`}
+                      role="group"
+                      aria-label={inCartVariantQty > 0 ? 'Sepetteki ürün adedi' : 'Ürün adedi'}
+                    >
+                      <button
+                        type="button"
+                        disabled={inCartVariantQty === 0 && quantity <= 1}
+                        onClick={() => {
+                          if (inCartVariantQty > 0) {
+                            clearAddedFeedback();
+                            if (inCartVariantQty <= 1) {
+                              setQuantity(1);
+                              if (onRemoveCartItem) {
+                                onRemoveCartItem(product.id, selectedVariant);
+                              } else if (onUpdateCartQuantity) {
+                                onUpdateCartQuantity(product.id, selectedVariant, -1);
+                              }
+                            } else if (onUpdateCartQuantity) {
+                              onUpdateCartQuantity(product.id, selectedVariant, -1);
+                            }
+                          } else {
+                            setQuantity((q) => Math.max(1, q - 1));
+                          }
+                        }}
+                        title={
+                          inCartVariantQty === 1
+                            ? 'Sepetten kaldır'
+                            : inCartVariantQty > 1
+                              ? 'Sepetteki adedi 1 azalt'
+                              : 'Adedi azalt'
+                        }
+                        aria-label={
+                          inCartVariantQty === 1
+                            ? 'Ürünü sepetten kaldır'
+                            : inCartVariantQty > 1
+                              ? 'Sepetteki adedi azalt'
+                              : 'Adedi azalt'
+                        }
+                        className={`w-8 h-full flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed ${
+                          inCartVariantQty > 0
+                            ? isRizespor
+                              ? 'text-white hover:bg-white/18 active:bg-white/25 focus-visible:ring-[#86EFAC]/50'
+                              : 'text-[#15803D] hover:bg-[#DCFCE7] active:bg-[#BBF7D0] dark:text-[#86EFAC] dark:hover:bg-[#143322] dark:active:bg-[#19402B] focus-visible:ring-[#16A34A]/40'
+                            : isRizespor
+                              ? 'text-white/90 hover:text-white hover:bg-white/15 active:bg-white/22 focus-visible:ring-[#86EFAC]/50'
+                              : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] active:bg-[#F1F5F9] dark:active:bg-[#2E2E2E] focus-visible:ring-[#EA580C]/40'
+                        }`}
+                      >
+                        <Minus className="w-3.5 h-3.5 stroke-[2.25]" />
+                      </button>
+
+                      <span
+                        aria-hidden="true"
+                        className={`h-5 w-px shrink-0 ${
+                          inCartVariantQty > 0
+                            ? isRizespor
+                              ? 'bg-[#86EFAC]/35'
+                              : 'bg-[#BBF7D0] dark:bg-[#166534]/80'
+                            : isRizespor
+                              ? 'bg-white/25'
+                              : 'bg-[#E2E8F0]'
+                        }`}
+                      />
+
+                      <span
+                        aria-live="polite"
+                        className={`flex-1 text-center text-sm font-semibold font-mono tabular-nums select-none ${
+                          inCartVariantQty > 0
+                            ? isRizespor
+                              ? 'text-white'
+                              : 'text-[#15803D] dark:text-[#86EFAC]'
+                            : isRizespor
+                              ? 'text-white'
+                              : 'text-[#0F172A]'
+                        }`}
+                      >
+                        {displayedQty}
+                      </span>
+
+                      <span
+                        aria-hidden="true"
+                        className={`h-5 w-px shrink-0 ${
+                          inCartVariantQty > 0
+                            ? isRizespor
+                              ? 'bg-[#86EFAC]/35'
+                              : 'bg-[#BBF7D0] dark:bg-[#166534]/80'
+                            : isRizespor
+                              ? 'bg-white/25'
+                              : 'bg-[#E2E8F0]'
+                        }`}
+                      />
+
+                      <button
+                        type="button"
+                        disabled={
+                          inCartVariantQty > 0
+                            ? isAtMaxCartStock
+                            : quantity >= Math.max(1, activeStock)
+                        }
+                        onClick={() => {
+                          if (inCartVariantQty > 0) {
+                            if (isAtMaxCartStock) return;
+                            clearAddedFeedback();
+                            if (onUpdateCartQuantity) {
+                              onUpdateCartQuantity(product.id, selectedVariant, 1);
+                            } else {
+                              onAddToCart(effectiveProduct, selectedVariant, 1);
+                            }
+                          } else {
+                            setQuantity((q) => Math.min(Math.max(1, activeStock), q + 1));
+                          }
+                        }}
+                        title={
+                          (inCartVariantQty > 0 ? isAtMaxCartStock : quantity >= activeStock)
+                            ? 'Maksimum stok adedine ulaşıldı'
+                            : inCartVariantQty > 0
+                              ? 'Sepetteki adedi 1 artır'
+                              : 'Adedi artır'
+                        }
+                        aria-label={
+                          inCartVariantQty > 0 ? 'Sepetteki adedi artır' : 'Adedi artır'
+                        }
+                        className={`w-8 h-full flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed ${
+                          inCartVariantQty > 0
+                            ? isRizespor
+                              ? 'text-white hover:bg-white/18 active:bg-white/25 focus-visible:ring-[#86EFAC]/50'
+                              : 'text-[#15803D] hover:bg-[#DCFCE7] active:bg-[#BBF7D0] dark:text-[#86EFAC] dark:hover:bg-[#143322] dark:active:bg-[#19402B] focus-visible:ring-[#16A34A]/40'
+                            : isRizespor
+                              ? 'text-white/90 hover:text-white hover:bg-white/15 active:bg-white/22 focus-visible:ring-[#86EFAC]/50'
+                              : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] active:bg-[#F1F5F9] dark:active:bg-[#2E2E2E] focus-visible:ring-[#EA580C]/40'
+                        }`}
+                      >
+                        <Plus className="w-3.5 h-3.5 stroke-[2.25]" />
+                      </button>
+                    </div>
+
+                    {/* Slot 2: Primary CTA (Sepete Ekle -> Confirmed Sepete Git without duplicating) */}
+                    {inCartVariantQty > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onOpenCart) {
+                            onOpenCart();
+                          }
+                        }}
+                        className={`group col-span-2 @[470px]:col-span-1 h-11 px-4 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0 focus-visible:outline-none focus-visible:ring-2 ${
+                          isRizespor
+                            ? 'rizespor-btn-jersey-active focus-visible:ring-[#86EFAC]'
+                            : 'rounded-xl bg-[#16A34A] hover:bg-[#15803D] active:scale-[0.985] text-[#FFFFFF] border border-[#15803D] shadow-[0_1px_2px_rgba(15,23,42,0.12),0_4px_12px_-3px_rgba(22,163,74,0.34),inset_0_1px_0_rgba(255,255,255,0.22)] transition-all duration-150 cursor-pointer focus-visible:ring-[#16A34A]/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1C1C1C]'
+                        }`}
+                      >
+                        <Check className="w-4 h-4 shrink-0 stroke-[2.5]" />
+                        <span className="truncate">
+                          {justAdded ? 'Sepete Eklendi' : 'Sepete Git'}
+                        </span>
+                        {!justAdded && (
+                          <ArrowRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
+                        )}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onAddToCart(effectiveProduct, selectedVariant, quantity);
+                          setJustAdded(true);
+                          if (addedTimerRef.current !== null) {
+                            window.clearTimeout(addedTimerRef.current);
+                          }
+                          addedTimerRef.current = window.setTimeout(() => {
+                            setJustAdded(false);
+                            addedTimerRef.current = null;
+                          }, 1100);
+                        }}
+                        className={`col-span-2 @[470px]:col-span-1 h-11 px-4 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0 focus-visible:outline-none focus-visible:ring-2 ${
+                          isRizespor
+                            ? 'rizespor-btn-jersey focus-visible:ring-[#86EFAC]'
+                            : 'btn-primary focus-visible:ring-[#EA580C]/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1C1C1C]'
+                        }`}
+                      >
+                        <ShoppingBag className="w-4 h-4 shrink-0" />
+                        <span className="truncate">Sepete Ekle</span>
+                      </button>
+                    )}
+
+                    {/* Slot 3: Secondary CTA (Hemen Al when 0 in cart -> Instant Remove Kaldır when >0 in cart) */}
+                    {inCartVariantQty > 0 && onRemoveCartItem ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearAddedFeedback();
+                          setQuantity(1);
+                          onRemoveCartItem(product.id, selectedVariant);
+                        }}
+                        aria-label={`${product.title} (${selectedVariant}) seçeneğini sepetten kaldır`}
+                        title="Bu seçeneği sepetten tamamen kaldır"
+                        className={`col-span-2 @[470px]:col-span-1 h-11 px-3.5 rounded-xl border text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 ${
+                          isRizespor
+                            ? 'border-[#FCA5A5]/55 bg-[#DC2626]/22 text-white hover:bg-[#DC2626] hover:border-[#FCA5A5] focus-visible:ring-[#FCA5A5]'
+                            : 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-[#FFFFFF] dark:border-[#7F1D1D]/75 dark:bg-[#2A1416] dark:text-[#FCA5A5] dark:hover:bg-[#DC2626] dark:hover:border-[#DC2626] dark:hover:text-[#FFFFFF] focus-visible:ring-[#DC2626]/40'
+                        }`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Kaldır</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (inCartVariantQty > 0 && onOpenCart) {
+                            onOpenCart();
+                          } else {
+                            onBuyNow(effectiveProduct, selectedVariant, quantity);
+                          }
+                        }}
+                        className={`group col-span-2 @[470px]:col-span-1 h-11 px-4 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 ${
+                          isRizespor
+                            ? 'rizespor-btn-jersey-ghost focus-visible:ring-[#86EFAC]'
+                            : 'btn-outline-accent focus-visible:ring-[#EA580C]/40 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1C1C1C]'
+                        }`}
+                      >
+                        <span>Hemen Al</span>
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
+                      </button>
+                    )}
+
+                    {/* Slot 4: Wishlist Toggle (Always Aligned on Same Row / Grid Column) */}
+                    <button
+                      type="button"
+                      onClick={() => onToggleWishlist(product.id)}
+                      aria-label={isWishlisted ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                      aria-pressed={isWishlisted}
+                      title={isWishlisted ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                      className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 transition-all duration-150 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 ${
+                        isRizespor
+                          ? isWishlisted
+                            ? 'border-[#86EFAC] bg-[#00944E]/60 text-[#86EFAC] focus-visible:ring-[#86EFAC]'
+                            : 'border-white/30 bg-white/12 text-white hover:border-[#86EFAC]/75 hover:bg-white/22 focus-visible:ring-[#86EFAC]'
+                          : isWishlisted
+                            ? 'border-[#EA580C] bg-[#FFF7ED] text-[#EA580C] focus-visible:ring-[#EA580C]/40'
+                            : 'border-[#CBD5E1] bg-[#FFFFFF] text-[#475569] hover:border-[#FED7AA] hover:bg-[#FFF7ED] hover:text-[#EA580C] focus-visible:ring-[#EA580C]/40'
+                      }`}
+                    >
+                      <Heart
+                        className={`w-[17px] h-[17px] transition-transform duration-150 ${
+                          isWishlisted ? 'fill-current scale-105' : ''
+                        }`}
+                      />
+                    </button>
+                  </div>
+                )}
+
+                {/* Contextual Live Status Line (Zero Duplication with Main Row Actions) */}
+                {inCartVariantQty > 0 && !isOutOfStock ? (
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs pt-0.5 ${
+                      isRizespor ? 'text-white/85' : 'text-[#475569]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 tabular-nums min-w-0">
+                      <Check
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isRizespor ? 'text-[#86EFAC]' : 'text-[#16A34A]'
+                        }`}
+                      />
+                      <span className="truncate">
+                        Sepette{' '}
+                        <strong className={isRizespor ? 'text-white' : 'text-[#0F172A]'}>
+                          {inCartVariantQty} adet
+                          {selectedVariant && selectedVariant !== 'Standart'
+                            ? ` · ${selectedVariant}`
+                            : ''}
+                        </strong>{' '}
+                        ({formatTRY(inCartVariantQty * activePrice)})
+                      </span>
+                    </span>
+
+                    {isAtMaxCartStock ? (
+                      <span
+                        className={`font-medium shrink-0 ${
+                          isRizespor ? 'text-[#FDE68A]' : 'text-[#D97706]'
+                        }`}
+                      >
+                        Maksimum stok adedine ulaştınız
+                      </span>
+                    ) : otherVariantsInCartQty > 0 ? (
+                      <span
+                        className={`tabular-nums shrink-0 ${
+                          isRizespor ? 'text-white/75' : 'text-[#64748B]'
+                        }`}
+                      >
+                        +{otherVariantsInCartQty} adet diğer seçenek sepette
+                      </span>
+                    ) : null}
+                  </div>
+                ) : otherVariantsInCart.length > 0 ? (
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs pt-0.5 ${
+                      isRizespor ? 'text-white/80' : 'text-[#475569]'
+                    }`}
+                  >
+                    <span className="tabular-nums min-w-0 truncate">
+                      Sepetinizde bu ürünün{' '}
+                      <strong className={isRizespor ? 'text-white' : 'text-[#0F172A]'}>
+                        {otherVariantsInCart
+                          .map((entry) => `${entry.variant} (${entry.quantity})`)
+                          .join(', ')}
+                      </strong>{' '}
+                      seçeneği var.
+                    </span>
+                    {onOpenCart && (
+                      <button
+                        type="button"
+                        onClick={onOpenCart}
+                        className={`font-semibold hover:underline cursor-pointer inline-flex items-center gap-1 shrink-0 whitespace-nowrap ${
+                          isRizespor ? 'text-[#86EFAC]' : 'text-[#EA580C]'
+                        }`}
+                      >
+                        <span>Sepete git</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                ) : isOutOfStock && fallbackInStockVariant ? (
+                  <p
+                    className={`text-xs pt-0.5 ${
+                      isRizespor ? 'text-white/80' : 'text-[#64748B]'
+                    }`}
+                  >
+                    <strong className={isRizespor ? 'text-[#86EFAC]' : 'text-[#0F172A]'}>
+                      {fallbackInStockVariant}
+                    </strong>{' '}
+                    seçeneği şu an stokta mevcut.
+                  </p>
+                ) : null}
+              </div>
             </div>
           </div>
 
-          {/* Right: Title -> Short Description -> Price -> Gramaj/Seçenekler -> Actions */}
-          <div className="min-w-0 space-y-3.5">
-            {/* Micro meta row */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={onBackToStore}
-                  className="font-semibold text-[#1D4ED8] hover:underline cursor-pointer inline-flex items-center gap-1"
-                >
-                  <span>rizemarket.net</span>
-                  <BadgeCheck className="w-3.5 h-3.5" />
-                </button>
-                <span className="text-[#CBD5E1]">·</span>
-                <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
-                  {product.sku}
-                </span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <span
-                  className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                    isOutOfStock ? 'text-[#8C2F2F]' : 'text-[#0F172A]'
+          {/* Full-Width 3-Column Shipping & Delivery Assurance Strip */}
+          <div
+            className={`mt-5 pt-5 border-t grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x ${
+              isRizespor
+                ? 'border-white/20 divide-white/20'
+                : 'border-[#E2E8F0] divide-[#E2E8F0]'
+            }`}
+          >
+            <div className="flex items-start gap-2.5 pb-3.5 md:pb-0 md:pr-5">
+              <Clock
+                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                  isRizespor ? 'text-[#86EFAC]' : 'text-[#EA580C]'
+                }`}
+              />
+              <div className="min-w-0">
+                <p
+                  className={`text-xs font-semibold ${
+                    isRizespor ? 'text-white' : 'text-[#0F172A]'
                   }`}
                 >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isOutOfStock ? 'bg-[#8C2F2F]' : 'bg-[#1D4ED8]'
-                    }`}
-                  />
-                  {isOutOfStock ? 'Tükendi' : `${product.stock} adet stokta`}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleShare}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-medium text-[#475569] hover:text-[#0F172A] hover:border-[#CBD5E1] transition-colors cursor-pointer shrink-0"
-                >
-                  <Share2 className="w-3 h-3" />
-                  <span>Paylaş</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Title & Short Description */}
-            <div className="space-y-1.5">
-              <h1 className="font-display text-xl sm:text-[22px] font-semibold text-[#0F172A] leading-snug">
-                {product.title}
-              </h1>
-              <p className="text-xs sm:text-sm text-[#475569] leading-relaxed line-clamp-2">
-                {product.description}
-              </p>
-            </div>
-
-            {/* Price */}
-            <div className="pt-1 border-t border-[#E2E8F0] flex flex-wrap items-baseline justify-between gap-2">
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span className="font-mono text-2xl sm:text-[28px] font-bold tracking-tight text-[#0F172A] tabular-nums">
-                  {formatTRY(product.price)}
-                </span>
-                <span className="text-[11px] text-[#64748B]">KDV dahil</span>
-              </div>
-              <span className="text-[11px] font-medium text-[#1D4ED8] inline-flex items-center gap-1">
-                <Truck className="w-3.5 h-3.5 shrink-0" />
-                {freeShippingDiff === 0
-                  ? 'Ücretsiz kargo'
-                  : `${formatTRY(FREE_SHIPPING_THRESHOLD)}+ ücretsiz kargo`}
-              </span>
-            </div>
-
-            {/* Gramaj / Seçenekler directly below price */}
-            {product.variants.length > 0 && (
-              <div className="space-y-1.5">
-                <p className="text-xs text-[#475569]">
-                  Gramaj / Seçenek:{' '}
-                  <span className="font-semibold text-[#0F172A]">{selectedVariant}</span>
+                  12:00’den önce verilen siparişler bugün kargoda
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  {product.variants.map((variant) => {
-                    const active = selectedVariant === variant;
-                    return (
-                      <button
-                        key={variant}
-                        type="button"
-                        onClick={() => setSelectedVariant(variant)}
-                        aria-pressed={active}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 active:scale-[0.98] ${
-                          active
-                            ? 'border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#1D4ED8]/30 font-semibold'
-                            : 'border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#94A3B8]'
-                        }`}
-                      >
-                        {active && <Check className="w-3 h-3" />}
-                        <span>{variant}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Action Row: Qty + Sepete Ekle + Hemen Al + Favori */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <div className="flex items-center rounded-lg overflow-hidden border border-[#CBD5E1] bg-[#FFFFFF] shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="w-9 h-10 text-base text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
-                  aria-label="Adedi azalt"
+                <p
+                  className={`text-[11px] mt-0.5 leading-snug ${
+                    isRizespor ? 'text-white/80' : 'text-[#475569]'
+                  }`}
                 >
-                  −
-                </button>
-                <span className="w-9 text-center text-sm font-mono font-semibold tabular-nums">
-                  {quantity}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => Math.min(Math.max(1, product.stock), q + 1))}
-                  className="w-9 h-10 text-base text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
-                  aria-label="Adedi artır"
-                >
-                  +
-                </button>
+                  12:00 sonrası verilen siparişler ertesi iş günü Rize’den özenle hazırlanıp kargolanır.
+                </p>
               </div>
-
-              <button
-                type="button"
-                disabled={isOutOfStock}
-                onClick={() => onAddToCart(product, selectedVariant, quantity)}
-                className="btn-primary h-10 px-5 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap flex-1 sm:flex-none sm:min-w-[165px]"
-              >
-                <ShoppingBag className="w-4 h-4" />
-                <span>{isOutOfStock ? 'Stokta Yok' : 'Sepete Ekle'}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={isOutOfStock}
-                onClick={() => onBuyNow(product, selectedVariant, quantity)}
-                className="btn-dark h-10 px-5 text-xs sm:text-sm font-semibold whitespace-nowrap flex-1 sm:flex-none sm:min-w-[140px]"
-              >
-                Hemen Satın Al
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onToggleWishlist(product.id)}
-                aria-label={isWishlisted ? 'Favorilerden çıkar' : 'Favorilere ekle'}
-                className={`w-10 h-10 rounded-lg border flex items-center justify-center cursor-pointer transition-all active:scale-95 shrink-0 ${
-                  isWishlisted
-                    ? 'border-[#1D4ED8] text-[#1D4ED8] bg-[#EFF6FF]'
-                    : 'border-[#CBD5E1] bg-[#FFFFFF] text-[#475569] hover:border-[#94A3B8] hover:text-[#0F172A]'
-                }`}
-              >
-                <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
-              </button>
             </div>
 
-            {/* Compact Seller, Shipping & Assurance Strip */}
-            <div className="pt-3 border-t border-[#E2E8F0] grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-              <div className="flex items-center gap-1.5 text-[#334155]">
-                <Store className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
-                <span className="truncate">Rize Merkez</span>
+            <div className="flex items-start gap-2.5 py-3.5 md:py-0 md:px-5">
+              <PackageCheck
+                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                  isRizespor ? 'text-[#93C5FD]' : 'text-[#EA580C]'
+                }`}
+              />
+              <div className="min-w-0">
+                <p
+                  className={`text-xs font-semibold ${
+                    isRizespor ? 'text-white' : 'text-[#0F172A]'
+                  }`}
+                >
+                  {guide.assuranceTitle}
+                </p>
+                <p
+                  className={`text-[11px] mt-0.5 leading-snug ${
+                    isRizespor ? 'text-white/80' : 'text-[#475569]'
+                  }`}
+                >
+                  {guide.assuranceText}
+                </p>
               </div>
-              <div className="flex items-center gap-1.5 text-[#334155]">
-                <Clock className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
-                <span className="truncate">Aynı Gün Hazırlık</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-[#334155]">
-                {product.category === 'Peynir & Tereyağı' ? (
-                  <Snowflake className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
-                ) : (
-                  <PackageCheck className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
-                )}
-                <span className="truncate">
-                  {product.category === 'Peynir & Tereyağı' ? 'Soğuk Zincir' : 'Korumalı Kargo'}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 text-[#334155]">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
-                <span className="truncate">256-bit SSL</span>
+            </div>
+
+            <div className="flex items-start gap-2.5 pt-3.5 md:pt-0 md:pl-5">
+              <ShieldCheck
+                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                  isRizespor ? 'text-[#86EFAC]' : 'text-[#EA580C]'
+                }`}
+              />
+              <div className="min-w-0">
+                <p
+                  className={`text-xs font-semibold ${
+                    isRizespor ? 'text-white' : 'text-[#0F172A]'
+                  }`}
+                >
+                  {freeShippingDiff === 0
+                    ? 'Bu siparişte ücretsiz kargo'
+                    : `${formatTRY(freeShippingThreshold)} ve üzeri ücretsiz kargo`}
+                </p>
+                <p
+                  className={`text-[11px] mt-0.5 leading-snug ${
+                    isRizespor ? 'text-white/80' : 'text-[#475569]'
+                  }`}
+                >
+                  Kargoda hasar veya eksik teslimatta koşulsuz değişim güvencesi.
+                </p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
+      {/* Featured Customer Reviews Section (positioned prominently above product description) */}
+      <section
+        id="product-reviews"
+        aria-labelledby="product-reviews-heading"
+        className={`rounded-2xl border bg-[#FFFFFF] overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)] ${
+          isRizespor ? 'border-[#00703C]/30 dark:border-[#34D399]/25' : 'border-[#E2E8F0]'
+        }`}
+      >
+        <div
+          className={
+            isRizespor
+              ? 'rizespor-jersey-surface border-b border-white/15'
+              : 'flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#FFF7ED]/60 dark:bg-[#242424] px-5 sm:px-7 py-4'
+          }
+        >
+          <div
+            className={
+              isRizespor
+                ? 'rizespor-jersey-veil flex flex-wrap items-center justify-between gap-3 px-5 sm:px-7 py-4'
+                : 'contents'
+            }
+          >
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2
+                id="product-reviews-heading"
+                className={`font-display text-lg sm:text-xl font-semibold ${
+                  isRizespor ? 'text-white' : 'text-[#0F172A]'
+                }`}
+              >
+                Müşteri Yorumları
+              </h2>
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border text-xs font-semibold tabular-nums ${
+                  isRizespor
+                    ? 'bg-white/15 border-white/30 text-[#FBBF24]'
+                    : 'bg-[#FFFFFF] border-[#FED7AA] text-[#EA580C]'
+                }`}
+              >
+                <Star className="w-3.5 h-3.5 fill-current" />
+                <span className={isRizespor ? 'text-white' : ''}>
+                  {reviewSummary.avg.toFixed(1).replace('.', ',')}
+                </span>
+              </span>
+            </div>
+            <span
+              className={`text-xs font-medium tabular-nums ${
+                isRizespor ? 'text-white/85' : 'text-[#475569]'
+              }`}
+            >
+              {reviewSummary.count} değerlendirme
+            </span>
+          </div>
+        </div>
+
+        <div className="p-5 sm:p-7">
+          <ProductReviewsTab
+            product={product}
+            currentUserId={currentUserId}
+            currentUserName={currentUserName}
+            currentUserEmailVerified={currentUserEmailVerified}
+            onNotify={onNotify}
+            onReviewsChanged={() => setReviewVersion((v) => v + 1)}
+          />
+        </div>
+      </section>
+
       {/* Classic Marketplace Full-Width Tabbed Details Section */}
       <section
         id="product-details-tabs"
-        className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)]"
+        className={`rounded-2xl border bg-[#FFFFFF] overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)] ${
+          isRizespor ? 'border-[#00703C]/30 dark:border-[#34D399]/25' : 'border-[#E2E8F0]'
+        }`}
       >
         <div
           role="tablist"
           aria-label="Ürün bilgileri"
-          className="flex overflow-x-auto border-b border-[#E2E8F0] bg-[#F8FAFC] px-3 sm:px-5 pt-2.5 gap-1"
+          className={
+            isRizespor
+              ? 'rizespor-jersey-surface border-b border-white/15'
+              : 'flex overflow-x-auto border-b border-[#E2E8F0] bg-[#F8FAFC] px-3 sm:px-5 pt-2.5 gap-1'
+          }
         >
-          {(
-            [
-              { id: 'description', label: 'Ürün Açıklaması' },
-              { id: 'specs', label: 'Ürün Özellikleri' },
-              { id: 'care', label: 'Saklama & Kullanım' },
-              { id: 'shipping', label: 'Kargo & İade' },
-              { id: 'reviews', label: `Yorumlar (${reviewCount})` },
-              { id: 'ai', label: 'Yapay Zeka Rehberi', icon: true },
-            ] as { id: InfoTab; label: string; icon?: boolean }[]
-          ).map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-4 py-3 text-xs sm:text-sm font-medium whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
-                  active
-                    ? 'border-[#1D4ED8] text-[#1D4ED8] bg-[#FFFFFF] rounded-t-lg font-semibold'
-                    : 'border-transparent text-[#475569] hover:text-[#0F172A]'
-                }`}
-              >
-                {tab.icon && <Sparkles className="w-3.5 h-3.5" />}
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+          <div
+            className={
+              isRizespor
+                ? 'rizespor-jersey-veil flex overflow-x-auto px-3 sm:px-5 pt-2.5 gap-1'
+                : 'contents'
+            }
+          >
+            {(
+              [
+                { id: 'description', label: 'Ürün Açıklaması' },
+                { id: 'specs', label: 'Ürün Özellikleri' },
+                { id: 'care', label: 'Saklama & Kullanım' },
+                { id: 'shipping', label: 'Kargo & İade' },
+                { id: 'ai', label: 'Yapay Zeka Rehberi', icon: true },
+              ] as { id: InfoTab; label: string; icon?: boolean }[]
+            ).map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-4 py-3 text-xs sm:text-sm font-medium whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+                    isRizespor
+                      ? active
+                        ? 'border-[#86EFAC] text-[#00592E] dark:text-[#86EFAC] bg-[#FFFFFF] dark:bg-[#1C1C1C] rounded-t-lg font-semibold'
+                        : 'border-transparent text-white/80 hover:text-white'
+                      : active
+                        ? 'border-[#EA580C] text-[#EA580C] bg-[#FFFFFF] rounded-t-lg font-semibold'
+                        : 'border-transparent text-[#475569] hover:text-[#0F172A]'
+                  }`}
+                >
+                  {tab.icon && <Sparkles className="w-3.5 h-3.5" />}
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="p-5 sm:p-7">
@@ -609,7 +1909,7 @@ export function ProductDetailView({
               <div className="flex justify-between gap-4 px-4 py-3 bg-[#F8FAFC] md:bg-[#FFFFFF]">
                 <dt className="text-[#475569]">Gramaj / Ölçü</dt>
                 <dd className="font-mono text-[#0F172A] tabular-nums text-right">
-                  {product.dimensions}
+                  {resolvedDimensions || product.dimensions}
                 </dd>
               </div>
               <div className="flex justify-between gap-4 px-4 py-3 bg-[#FFFFFF] md:bg-[#F8FAFC]">
@@ -619,7 +1919,9 @@ export function ProductDetailView({
               <div className="flex justify-between gap-4 px-4 py-3 bg-[#F8FAFC] md:bg-[#FFFFFF]">
                 <dt className="text-[#475569]">Mevcut Seçenekler</dt>
                 <dd className="text-[#0F172A] text-right">
-                  {product.variants.join(' · ') || 'Standart'}
+                  {resolvedVariantOptions
+                    .map((opt) => `${opt.label} (${formatTRY(opt.price)})`)
+                    .join(' · ')}
                 </dd>
               </div>
               <div className="flex justify-between gap-4 px-4 py-3 bg-[#FFFFFF] md:bg-[#F8FAFC]">
@@ -627,9 +1929,9 @@ export function ProductDetailView({
                 <dd className="text-[#0F172A] text-right">{guide.assuranceTitle}</dd>
               </div>
               <div className="flex justify-between gap-4 px-4 py-3 bg-[#F8FAFC] md:bg-[#FFFFFF]">
-                <dt className="text-[#475569]">Stok Durumu</dt>
-                <dd className="text-[#0F172A] text-right tabular-nums">
-                  {isOutOfStock ? 'Stokta Yok' : `${product.stock} adet mevcut`}
+                <dt className="text-[#475569]">Satış Durumu</dt>
+                <dd className="text-[#0F172A] text-right">
+                  {isOutOfStock ? 'Tükendi' : 'Satışta · Gönderime Hazır'}
                 </dd>
               </div>
             </dl>
@@ -661,7 +1963,11 @@ export function ProductDetailView({
           {activeTab === 'shipping' && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-1.5">
-                <Truck className="w-5 h-5 text-[#1D4ED8]" />
+                <Truck
+                  className={`w-5 h-5 ${
+                    isRizespor ? 'text-[#00703C] dark:text-[#6EE7B7]' : 'text-[#EA580C]'
+                  }`}
+                />
                 <p className="text-sm font-semibold text-[#0F172A]">Ücretsiz Kargo Fırsatı</p>
                 <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
                   {formatTRY(FREE_SHIPPING_THRESHOLD)} ve üzeri siparişlerde Türkiye’nin dört bir
@@ -669,14 +1975,23 @@ export function ProductDetailView({
                 </p>
               </div>
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-1.5">
-                <PackageCheck className="w-5 h-5 text-[#1D4ED8]" />
+                <PackageCheck
+                  className={`w-5 h-5 ${
+                    isRizespor ? 'text-[#004B9B] dark:text-[#60A5FA]' : 'text-[#EA580C]'
+                  }`}
+                />
                 <p className="text-sm font-semibold text-[#0F172A]">{guide.assuranceTitle}</p>
                 <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
-                  {guide.assuranceText} Siparişler Rize’de günlük olarak hazırlanıp kargolanır.
+                  {guide.assuranceText} 12:00’den önce verilen siparişler bugün kargoda,
+                  sonraki siparişler ertesi iş günü Rize’den kargolanır.
                 </p>
               </div>
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-1.5">
-                <ShieldCheck className="w-5 h-5 text-[#1D4ED8]" />
+                <ShieldCheck
+                  className={`w-5 h-5 ${
+                    isRizespor ? 'text-[#00703C] dark:text-[#6EE7B7]' : 'text-[#EA580C]'
+                  }`}
+                />
                 <p className="text-sm font-semibold text-[#0F172A]">Hasar & Memnuniyet Güvencesi</p>
                 <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
                   Kargoda yaşanabilecek herhangi bir hasar veya eksik teslimatta koşulsuz değişim
@@ -684,16 +1999,6 @@ export function ProductDetailView({
                 </p>
               </div>
             </div>
-          )}
-
-          {activeTab === 'reviews' && (
-            <ProductReviewsTab
-              product={product}
-              currentUserId={currentUserId}
-              currentUserName={currentUserName}
-              onNotify={onNotify}
-              onReviewsChanged={() => setReviewVersion((v) => v + 1)}
-            />
           )}
 
           {activeTab === 'ai' && (
@@ -715,7 +2020,11 @@ export function ProductDetailView({
                     type="button"
                     disabled={adviceLoading}
                     onClick={() => handleAskAdvice(prompt)}
-                    className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-xs font-medium text-[#0F172A] hover:border-[#1D4ED8] hover:text-[#1D4ED8] hover:bg-[#EFF6FF] transition-colors cursor-pointer"
+                    className={`px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-xs font-medium text-[#0F172A] transition-colors cursor-pointer ${
+                      isRizespor
+                        ? 'hover:border-[#00703C] hover:text-[#006635] dark:hover:text-[#86EFAC] hover:bg-[#00703C]/10'
+                        : 'hover:border-[#EA580C] hover:text-[#EA580C] hover:bg-[#FFF7ED]'
+                    }`}
                   >
                     {prompt}
                   </button>
@@ -733,8 +2042,16 @@ export function ProductDetailView({
                       handleAskAdvice();
                     }
                   }}
-                  placeholder="Örn: Hafta sonu kalabalık köy kahvaltısı için sunum önerisi..."
-                  className="flex-1 px-4 py-2.5 rounded-xl text-sm bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+                  placeholder={
+                    isRizespor
+                      ? 'Örn: Maç günü kombin ve taraftar hediye seti önerisi...'
+                      : 'Örn: Hafta sonu kalabalık köy kahvaltısı için sunum önerisi...'
+                  }
+                  className={`flex-1 px-4 py-2.5 rounded-xl text-sm bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 ${
+                    isRizespor
+                      ? 'focus:border-[#00703C] focus:ring-[#00703C]/15'
+                      : 'focus:border-[#EA580C] focus:ring-[#EA580C]/15'
+                  }`}
                 />
                 <button
                   type="button"
@@ -752,11 +2069,23 @@ export function ProductDetailView({
               {advice && (
                 <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-5 space-y-3 text-sm leading-relaxed">
                   <div>
-                    <p className="text-xs font-semibold text-[#1D4ED8] mb-1">Sunum & Kullanım</p>
+                    <p
+                      className={`text-xs font-semibold mb-1 ${
+                        isRizespor ? 'text-[#00703C] dark:text-[#6EE7B7]' : 'text-[#EA580C]'
+                      }`}
+                    >
+                      Sunum & Kullanım
+                    </p>
                     <p className="text-[#0F172A]">{advice.placementAdvice}</p>
                   </div>
                   <div className="pt-2 border-t border-[#E2E8F0]">
-                    <p className="text-xs font-semibold text-[#1D4ED8] mb-1">Saklama & Bakım</p>
+                    <p
+                      className={`text-xs font-semibold mb-1 ${
+                        isRizespor ? 'text-[#004B9B] dark:text-[#60A5FA]' : 'text-[#EA580C]'
+                      }`}
+                    >
+                      Saklama & Bakım
+                    </p>
                     <p className="text-[#334155]">{advice.lightingOrCareTip}</p>
                   </div>
                   {advice.pairingSuggestions?.length > 0 && (
@@ -764,7 +2093,11 @@ export function ProductDetailView({
                       <p className="text-xs font-semibold text-[#0F172A] mb-1">
                         Yakışan Eşleşmeler
                       </p>
-                      <p className="text-[#1D4ED8] font-medium text-xs sm:text-sm">
+                      <p
+                        className={`font-medium text-xs sm:text-sm ${
+                          isRizespor ? 'text-[#00703C] dark:text-[#86EFAC]' : 'text-[#EA580C]'
+                        }`}
+                      >
                         {advice.pairingSuggestions.join(' · ')}
                       </p>
                     </div>
@@ -791,60 +2124,217 @@ export function ProductDetailView({
             <button
               type="button"
               onClick={onBackToStore}
-              className="text-xs font-medium text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+              className={`text-xs font-medium hover:underline whitespace-nowrap shrink-0 cursor-pointer ${
+                isRizespor ? 'text-[#00703C] dark:text-[#86EFAC]' : 'text-[#EA580C]'
+              }`}
             >
               Tüm Ürünler →
             </button>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-            {relatedProducts.map((item) => (
-              <article
-                key={item.id}
-                className="group bg-[#FFFFFF] border border-[#E2E8F0] rounded-xl p-2.5 flex flex-col justify-between transition-all duration-200 hover:border-[#CBD5E1] hover:-translate-y-0.5 min-w-0"
-              >
-                <div className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => onSelectProduct(item)}
-                    className="w-full block rounded-lg overflow-hidden mb-2 cursor-pointer"
-                  >
-                    <ProductVisual
-                      imageUrl={item.imageUrl}
-                      svgVariant={item.svgVariant}
-                      title={item.title}
-                      category={item.category}
-                      className="aspect-square w-full"
-                    />
-                  </button>
-                  <p className="text-[11px] text-[#475569] mb-1 truncate">{item.category}</p>
-                  <button
-                    type="button"
-                    onClick={() => onSelectProduct(item)}
-                    className="text-left block w-full cursor-pointer"
-                  >
-                    <h3 className="font-display text-sm font-medium text-[#0F172A] leading-snug line-clamp-2 min-h-[2.45rem] group-hover:text-[#1D4ED8] transition-colors">
-                      {item.title}
-                    </h3>
-                  </button>
-                </div>
+            {relatedProducts.map((item) => {
+              const itemIsRizespor = item.category === 'Rizespor';
+              const itemIsWomenCraft = isWomenCraftProduct(item);
+              const itemOptions = getProductVariantOptions(item);
+              const activeRelatedLabel =
+                relatedVariantByProduct[item.id] ?? itemOptions[0]?.label ?? 'Standart';
+              const activeRelatedOpt = getVariantOption(item, activeRelatedLabel);
+              const relatedOutOfStock = activeRelatedOpt.stock <= 0;
 
-                <div className="flex flex-col gap-2 pt-2.5 mt-2.5 border-t border-[#E2E8F0]">
-                  <span className="font-mono text-sm font-semibold tabular-nums text-[#0F172A]">
-                    {formatTRY(item.price)}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={item.stock <= 0}
-                    onClick={() => onAddToCart(item, item.variants[0] || 'Standart', 1)}
-                    className="btn-outline-accent w-full py-2 px-2.5 text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              if (itemIsRizespor) {
+                return (
+                  <article
+                    key={item.id}
+                    className="group rizespor-card-unified border rounded-xl flex flex-col min-w-0 transition-transform duration-200 hover:-translate-y-0.5"
                   >
-                    {item.stock > 0 && <ShoppingBag className="w-3.5 h-3.5 shrink-0" />}
-                    <span>{item.stock > 0 ? 'Sepete Ekle' : 'Tükendi'}</span>
-                  </button>
-                </div>
-              </article>
-            ))}
+                    <div className="p-2.5">
+                      <div className="relative rounded-lg overflow-hidden bg-[#FFFFFF] keep-light rizespor-photo-frame">
+                        <button
+                          type="button"
+                          onClick={() => onSelectProduct(item)}
+                          className="w-full block cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#86EFAC]"
+                        >
+                          <ProductVisual
+                            imageUrl={item.imageUrl}
+                            svgVariant={item.svgVariant}
+                            title={item.title}
+                            category={item.category}
+                            size="card"
+                            className="aspect-square w-full"
+                          />
+                        </button>
+                        {item.badge && (
+                          <span className="rizespor-badge absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-medium max-w-[calc(100%-1rem)] truncate pointer-events-none">
+                            {item.badge}
+                          </span>
+                        )}
+                        {itemIsWomenCraft && (
+                          <WomenCraftBadge variant="overlay" className="absolute bottom-2 left-2" />
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="rizespor-panel-jersey flex-1 flex flex-col justify-between p-2.5 pb-3 min-w-0">
+                      <div className="min-w-0">
+                        <div className="flex items-center justify-between gap-1.5 mb-1 min-w-0">
+                          <p className="text-[11px] font-semibold text-[#86EFAC] truncate">
+                            {item.category}
+                          </p>
+                          {!relatedOutOfStock && (
+                            <LiveViewersIndicator product={item} variant="card" tone="rizespor" />
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onSelectProduct(item)}
+                          className="text-left block w-full cursor-pointer"
+                        >
+                          <h3 className="font-display text-sm font-medium text-white leading-snug line-clamp-2 min-h-[2.45rem] group-hover:text-[#BBF7D0] transition-colors">
+                            {item.title}
+                          </h3>
+                        </button>
+                        {itemOptions.length > 1 && (
+                          <div className="flex flex-wrap gap-1 mt-2">
+                            {itemOptions.slice(0, 3).map((opt) => {
+                              const selected = opt.label === activeRelatedOpt.label;
+                              return (
+                                <button
+                                  key={opt.label}
+                                  type="button"
+                                  onClick={() =>
+                                    setRelatedVariantByProduct((prev) => ({
+                                      ...prev,
+                                      [item.id]: opt.label,
+                                    }))
+                                  }
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors cursor-pointer ${
+                                    selected
+                                      ? 'border-[#86EFAC] bg-[#00944E]/60 text-white'
+                                      : 'border-white/25 bg-white/10 text-white/80 hover:border-white/55'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col gap-2 pt-2.5 mt-2.5 border-t border-white/20">
+                        <span className="font-mono text-sm font-bold tabular-nums text-white">
+                          {formatTRY(activeRelatedOpt.price)}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={relatedOutOfStock}
+                          onClick={() => onAddToCart(item, activeRelatedOpt.label, 1)}
+                          className="rizespor-btn-jersey w-full min-w-0 py-2 px-2 text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                        >
+                          {!relatedOutOfStock && <ShoppingBag className="w-3.5 h-3.5 shrink-0" />}
+                          <span className="truncate">
+                            {!relatedOutOfStock ? 'Sepete Ekle' : 'Tükendi'}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              }
+
+              return (
+                <article
+                  key={item.id}
+                  className="group bg-[#FFFFFF] border border-[#E2E8F0] rounded-xl p-2.5 flex flex-col justify-between transition-all duration-200 hover:border-[#CBD5E1] hover:-translate-y-0.5 min-w-0 overflow-hidden"
+                >
+                  <div className="min-w-0">
+                    <div className="relative rounded-lg overflow-hidden mb-2 bg-[#F8FAFC]">
+                      <button
+                        type="button"
+                        onClick={() => onSelectProduct(item)}
+                        className="w-full block cursor-pointer"
+                      >
+                        <ProductVisual
+                          imageUrl={item.imageUrl}
+                          svgVariant={item.svgVariant}
+                          title={item.title}
+                          category={item.category}
+                          size="card"
+                          className="aspect-square w-full"
+                        />
+                      </button>
+                      {item.badge && (
+                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-[#0F172A]/82 text-[#FFFFFF] text-[10px] font-medium max-w-[calc(100%-1rem)] truncate pointer-events-none">
+                          {item.badge}
+                        </span>
+                      )}
+                      {itemIsWomenCraft && (
+                        <WomenCraftBadge variant="overlay" className="absolute bottom-2 left-2" />
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-1.5 mb-1 min-w-0">
+                      <p className="text-[11px] text-[#475569] truncate">{item.category}</p>
+                      {!relatedOutOfStock && (
+                        <LiveViewersIndicator product={item} variant="card" tone="default" />
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onSelectProduct(item)}
+                      className="text-left block w-full cursor-pointer"
+                    >
+                      <h3 className="font-display text-sm font-medium text-[#0F172A] leading-snug line-clamp-2 min-h-[2.45rem] group-hover:text-[#EA580C] transition-colors">
+                        {item.title}
+                      </h3>
+                    </button>
+                    {itemOptions.length > 1 && (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {itemOptions.slice(0, 3).map((opt) => {
+                          const selected = opt.label === activeRelatedOpt.label;
+                          return (
+                            <button
+                              key={opt.label}
+                              type="button"
+                              onClick={() =>
+                                setRelatedVariantByProduct((prev) => ({
+                                  ...prev,
+                                  [item.id]: opt.label,
+                                }))
+                              }
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors cursor-pointer ${
+                                selected
+                                  ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]'
+                                  : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#94A3B8]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-2 pt-2.5 mt-2.5 border-t border-[#E2E8F0]">
+                    <span className="font-mono text-sm font-semibold tabular-nums text-[#0F172A]">
+                      {formatTRY(activeRelatedOpt.price)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={relatedOutOfStock}
+                      onClick={() => onAddToCart(item, activeRelatedOpt.label, 1)}
+                      className="btn-outline-accent w-full min-w-0 py-2 px-2 text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    >
+                      {!relatedOutOfStock && <ShoppingBag className="w-3.5 h-3.5 shrink-0" />}
+                      <span className="truncate">
+                        {!relatedOutOfStock ? 'Sepete Ekle' : 'Tükendi'}
+                      </span>
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
       )}
@@ -904,6 +2394,8 @@ export function ProductDetailView({
                 svgVariant={safeImageIndex === 0 ? product.svgVariant : ''}
                 title={currentSlide.label}
                 category={product.category}
+                size="full"
+                priority
                 className="w-full h-full"
               />
             </div>

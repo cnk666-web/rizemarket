@@ -7,31 +7,39 @@ import {
   getDoc,
   getDocs,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
 } from 'firebase/firestore';
-import {
-  Heart,
-  Loader2,
-  LogOut,
-  Search,
-  ShoppingBag,
-  X,
-} from 'lucide-react';
-import type { ActiveView, CartItem, Product, ProductCategory, UserProfile } from './types';
-import { ADMIN_EMAIL, CATEGORIES, SEED_PRODUCTS } from './data/seedCatalog';
+import { Footer } from './components/Footer';
+import type {
+  ActiveView,
+  AdminRole,
+  CartItem,
+  CategoryIconKey,
+  CategoryRecord,
+  Product,
+  ProductCategory,
+  ProductStatRecord,
+  ProductVariantOption,
+  StoreSettings,
+  UserProfile,
+} from './types';
+import { ADMIN_EMAIL, DEFAULT_CATEGORIES, SEED_PRODUCTS } from './data/seedCatalog';
+import { DEFAULT_STORE_SETTINGS, normalizeStoreSettings } from './lib/storeSettings';
+import { VALID_ADMIN_ROLES, VALID_CATEGORY_ICONS } from './lib/validation';
 import {
   auth,
   db,
-  formatTRY,
   handleFirestoreError,
   OperationType,
   testConnection,
 } from './lib/firebase';
+import { installGlobalErrorListeners } from './lib/errorLogs';
 import { Header } from './components/Header';
 import { HeroBannerCarousel, type BannerSlide } from './components/HeroBannerCarousel';
-import { ProductVisual } from './components/ProductVisual';
+import { StorefrontCollectionSection } from './components/StorefrontCollectionSection';
 import { ProductDetailView } from './components/ProductDetailView';
 import { CatalogView } from './components/CatalogView';
 import { CartView } from './components/CartView';
@@ -41,8 +49,22 @@ import { AdvisorView } from './components/AdvisorView';
 import { OrdersView } from './components/OrdersView';
 import { AdminView } from './components/AdminView';
 import { AboutView } from './components/AboutView';
+import { WomenEntrepreneursView } from './components/WomenEntrepreneursView';
 import { PageNavigationBar } from './components/PageNavigationBar';
 import { applySeoForView, buildViewPath, parseInitialRoute } from './lib/seo';
+import { getVariantOption, hydrateProductVariantOptions } from './lib/productVariants';
+import {
+  fetchTopProductStats,
+  recordProductCartAdd,
+  recordProductView,
+} from './lib/productAnalytics';
+import {
+  loadUserAffinity,
+  recordUserCartAffinity,
+  recordUserCategoryVisit,
+  recordUserProductVisit,
+  type UserAffinityProfile,
+} from './lib/userAffinity';
 
 interface NavSnapshot {
   view: ActiveView;
@@ -68,6 +90,8 @@ function getNavLabel(snapshot: NavSnapshot): string {
       return 'Hesabım';
     case 'about':
       return 'Hikâyemiz';
+    case 'women-project':
+      return 'Kadın Emeği';
     default:
       return 'Ana Sayfa';
   }
@@ -79,10 +103,18 @@ export default function App() {
   const [initialRoute] = useState(() =>
     typeof window !== 'undefined'
       ? parseInitialRoute(window.location.pathname, window.location.search)
-      : { view: 'store' as ActiveView, productId: null, category: 'Tümü' as 'Tümü' | ProductCategory },
+      : {
+          view: 'store' as ActiveView,
+          productId: null,
+          category: 'Tümü' as 'Tümü' | ProductCategory,
+          trackingCode: null,
+        },
   );
 
   const [activeView, setActiveView] = useState<ActiveView>(initialRoute.view);
+  const [activeTrackingCode, setActiveTrackingCode] = useState<string | null>(
+    initialRoute.trackingCode,
+  );
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
 
@@ -90,15 +122,18 @@ export default function App() {
   const [catalogSynced, setCatalogSynced] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(true);
 
+  const [categories, setCategories] = useState<CategoryRecord[]>(DEFAULT_CATEGORIES);
+  const [categoriesSynced, setCategoriesSynced] = useState(false);
+  const [storeSettings, setStoreSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
+  const [productStatsMap, setProductStatsMap] = useState<Record<string, ProductStatRecord>>({});
+  const [userAffinity, setUserAffinity] = useState<UserAffinityProfile>(() => loadUserAffinity());
+  const skipNextProductAnalyticsRef = useRef(false);
+  const lastAffinityVisitRef = useRef<{ productId: string; at: number } | null>(null);
+
   const [selectedCategory, setSelectedCategory] = useState<'Tümü' | ProductCategory>(
     initialRoute.category,
   );
-  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc'>('featured');
-  const [searchInput, setSearchInput] = useState('');
-  const [aiMatchedIds, setAiMatchedIds] = useState<string[] | null>(null);
-  const [aiSearchNote, setAiSearchNote] = useState('');
-  const [aiSearching, setAiSearching] = useState(false);
-  const [aiSearchError, setAiSearchError] = useState('');
+  const [catalogSearchQuery, setCatalogSearchQuery] = useState('');
 
   const [activeProductId, setActiveProductId] = useState<string | null>(initialRoute.productId);
   const activeProduct = useMemo(
@@ -119,9 +154,15 @@ export default function App() {
   const [ordersRefreshKey, setOrdersRefreshKey] = useState(0);
   const [toast, setToast] = useState('');
 
-  const isAdmin = Boolean(
+  const [isFirestoreAdmin, setIsFirestoreAdmin] = useState(false);
+  const [firestoreAdminRole, setFirestoreAdminRole] = useState<AdminRole>('super_admin');
+  const [adminCheckReady, setAdminCheckReady] = useState(false);
+
+  const isEmailAdmin = Boolean(
     user && user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase(),
   );
+  const isAdmin = Boolean(user && user.emailVerified && (isEmailAdmin || isFirestoreAdmin));
+  const adminRole: AdminRole = isEmailAdmin ? 'super_admin' : firestoreAdminRole;
 
   // Startup connection check & Auth listener
   useEffect(() => {
@@ -141,6 +182,37 @@ export default function App() {
       // ignore storage errors
     }
   }, [cart]);
+
+  // Reconcile persisted cart items with live catalog variant prices & stock
+  useEffect(() => {
+    if (products.length === 0) return;
+    const byId = new Map(products.map((p) => [p.id, p]));
+    setCart((prev) => {
+      let changed = false;
+      const next = prev.map((item) => {
+        const matched = byId.get(item.productId);
+        if (!matched) return item;
+        const opt = getVariantOption(matched, item.variant);
+        const nextMaxStock = opt.stock;
+        const nextPrice = opt.price;
+        if (
+          item.unitPrice !== nextPrice ||
+          item.maxStock !== nextMaxStock ||
+          item.fromFirestore !== matched.fromFirestore
+        ) {
+          changed = true;
+          return {
+            ...item,
+            unitPrice: nextPrice,
+            maxStock: nextMaxStock,
+            fromFirestore: matched.fromFirestore,
+          };
+        }
+        return item;
+      });
+      return changed ? next : prev;
+    });
+  }, [products]);
 
   // In-app previous page history stack for reliable "Geri Dön" navigation
   const [navHistory, setNavHistory] = useState<NavSnapshot[]>([]);
@@ -185,6 +257,7 @@ export default function App() {
       setActiveView(parsed.view);
       setActiveProductId(parsed.productId);
       setSelectedCategory(parsed.category);
+      setActiveTrackingCode(parsed.trackingCode);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -220,12 +293,13 @@ export default function App() {
     const nextPath = buildViewPath(activeView, {
       productId: activeProduct?.id ?? activeProductId,
       category: selectedCategory,
+      trackingCode: activeView === 'orders' ? activeTrackingCode : null,
     });
     const currentPath = `${window.location.pathname}${window.location.search}`;
     if (currentPath !== nextPath) {
       window.history.pushState({}, '', nextPath);
     }
-  }, [activeView, activeProduct, activeProductId, selectedCategory]);
+  }, [activeView, activeProduct, activeProductId, selectedCategory, activeTrackingCode]);
 
   // Dynamic <title>, meta description, canonical, OG/Twitter, robots & JSON-LD
   useEffect(() => {
@@ -247,20 +321,52 @@ export default function App() {
   const loadCatalog = useCallback(async () => {
     setCatalogLoading(true);
     try {
-      const q = query(collection(db, 'products'), limit(50));
+      const q = query(collection(db, 'products'), limit(500));
       const snap = await getDocs(q);
       if (snap.empty) {
         setProducts(SEED_PRODUCTS);
         setCatalogSynced(false);
       } else {
+        const seedById = new Map(SEED_PRODUCTS.map((s) => [s.id, s]));
         const loaded: Product[] = snap.docs.map((d) => {
           const data = d.data();
-          return {
+          const rawCompare = Number(data.compareAtPrice);
+          const compareAtPrice = Number.isFinite(rawCompare) && rawCompare > 0 ? rawCompare : undefined;
+          const rawCost = Number(data.costPrice);
+          const costPrice = Number.isFinite(rawCost) && rawCost >= 0 && data.costPrice !== undefined ? rawCost : undefined;
+          const rawTax = Number(data.taxRate);
+          const taxRate = Number.isFinite(rawTax) && rawTax >= 0 && data.taxRate !== undefined ? rawTax : undefined;
+          const rawWeight = Number(data.weightGrams);
+          const weightGrams =
+            Number.isFinite(rawWeight) && rawWeight > 0 && data.weightGrams !== undefined
+              ? rawWeight
+              : undefined;
+          const storedVariantOptions: ProductVariantOption[] | undefined = Array.isArray(data.variantOptions)
+            ? data.variantOptions
+                .filter((v): v is Record<string, unknown> => Boolean(v && typeof v === 'object'))
+                .map((v) => ({
+                  label: String(v.label || ''),
+                  price: Number(v.price) || 0,
+                  stock: Number(v.stock) || 0,
+                }))
+                .filter((v) => v.label && v.price > 0)
+            : undefined;
+          const hasStoredVariantOptions = Boolean(
+            storedVariantOptions && storedVariantOptions.length > 0,
+          );
+          const baseProduct: Product = {
             id: d.id,
             title: String(data.title || ''),
             category: (data.category as ProductCategory) || 'Hediyelik Eşya',
             sku: String(data.sku || ''),
             price: Number(data.price) || 0,
+            compareAtPrice,
+            costPrice,
+            taxRate,
+            barcode: data.barcode ? String(data.barcode) : undefined,
+            weightGrams,
+            seoTitle: data.seoTitle ? String(data.seoTitle) : undefined,
+            seoDescription: data.seoDescription ? String(data.seoDescription) : undefined,
             stock: Number(data.stock) || 0,
             description: String(data.description || ''),
             material: String(data.material || ''),
@@ -272,9 +378,55 @@ export default function App() {
             svgVariant: String(data.svgVariant || ''),
             badge: String(data.badge || ''),
             variants: Array.isArray(data.variants) ? data.variants : ['Standart'],
+            variantOptions: hasStoredVariantOptions ? storedVariantOptions : undefined,
+            variantOptionsHydrated: !hasStoredVariantOptions,
+            isWomenCraft: typeof data.isWomenCraft === 'boolean' ? data.isWomenCraft : undefined,
             active: data.active !== false,
             featured: Boolean(data.featured),
             fromFirestore: true,
+            createdAt: (() => {
+              const raw = data.createdAt;
+              if (!raw) return undefined;
+              if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+              if (raw instanceof Date) return raw.getTime();
+              if (typeof (raw as { toMillis?: unknown }).toMillis === 'function') {
+                return (raw as { toMillis: () => number }).toMillis();
+              }
+              if (typeof (raw as { toDate?: unknown }).toDate === 'function') {
+                return (raw as { toDate: () => Date }).toDate().getTime();
+              }
+              if (typeof (raw as { seconds?: unknown }).seconds === 'number') {
+                return (raw as { seconds: number }).seconds * 1000;
+              }
+              const parsed = Date.parse(String(raw));
+              return Number.isFinite(parsed) ? parsed : undefined;
+            })(),
+            updatedAt: (() => {
+              const raw = data.updatedAt;
+              if (!raw) return undefined;
+              if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+              if (raw instanceof Date) return raw.getTime();
+              if (typeof (raw as { toMillis?: unknown }).toMillis === 'function') {
+                return (raw as { toMillis: () => number }).toMillis();
+              }
+              if (typeof (raw as { toDate?: unknown }).toDate === 'function') {
+                return (raw as { toDate: () => Date }).toDate().getTime();
+              }
+              if (typeof (raw as { seconds?: unknown }).seconds === 'number') {
+                return (raw as { seconds: number }).seconds * 1000;
+              }
+              const parsed = Date.parse(String(raw));
+              return Number.isFinite(parsed) ? parsed : undefined;
+            })(),
+          };
+          if (hasStoredVariantOptions) {
+            return baseProduct;
+          }
+          const resolvedOptions = hydrateProductVariantOptions(baseProduct, seedById.get(d.id));
+          return {
+            ...baseProduct,
+            variantOptions: resolvedOptions,
+            variants: resolvedOptions.map((o) => o.label),
           };
         });
         const loadedIds = new Set(loaded.map((p) => p.id));
@@ -291,24 +443,160 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => {
-    loadCatalog();
-  }, [loadCatalog]);
+  const loadCategories = useCallback(async () => {
+    try {
+      const q = query(collection(db, 'categories'), orderBy('sortOrder', 'asc'), limit(100));
+      const snap = await getDocs(q);
+      if (snap.empty) {
+        setCategories(DEFAULT_CATEGORIES);
+        setCategoriesSynced(false);
+      } else {
+        const loaded: CategoryRecord[] = snap.docs
+          .map((d) => {
+            const data = d.data();
+            const rawIcon = String(data.icon || 'tag');
+            const icon: CategoryIconKey = VALID_CATEGORY_ICONS.includes(
+              rawIcon as CategoryIconKey,
+            )
+              ? (rawIcon as CategoryIconKey)
+              : 'tag';
+            return {
+              id: d.id,
+              name: String(data.name || ''),
+              subtitle: String(data.subtitle || ''),
+              icon,
+              sortOrder: Number.isFinite(Number(data.sortOrder)) ? Number(data.sortOrder) : 0,
+              fromFirestore: true,
+            };
+          })
+          .filter((c) => c.name.trim().length >= 2)
+          .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'tr'));
+
+        if (loaded.length > 0) {
+          setCategories(loaded);
+          setCategoriesSynced(true);
+        } else {
+          setCategories(DEFAULT_CATEGORIES);
+          setCategoriesSynced(false);
+        }
+      }
+    } catch (err) {
+      console.error('Categories load fallback to defaults:', err);
+      setCategories(DEFAULT_CATEGORIES);
+      setCategoriesSynced(false);
+    }
+  }, []);
+
+  const loadStoreSettings = useCallback(async () => {
+    try {
+      const snap = await getDoc(doc(db, 'storeSettings', 'storefront'));
+      if (snap.exists()) {
+        setStoreSettings(normalizeStoreSettings(snap.data()));
+      } else {
+        setStoreSettings(DEFAULT_STORE_SETTINGS);
+      }
+    } catch {
+      setStoreSettings(DEFAULT_STORE_SETTINGS);
+    }
+  }, []);
+
+  const loadProductStats = useCallback(async () => {
+    const loaded = await fetchTopProductStats(30);
+    setProductStatsMap(loaded);
+  }, []);
 
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) {
+    loadCatalog();
+    loadCategories();
+    loadStoreSettings();
+    loadProductStats();
+  }, [loadCatalog, loadCategories, loadStoreSettings, loadProductStats]);
+
+  useEffect(() => installGlobalErrorListeners(), []);
+
+  // Track real storefront product detail visits (global Firestore stats + personal browsing affinity)
+  useEffect(() => {
+    if (activeView !== 'product' || !activeProduct) return;
+    if (skipNextProductAnalyticsRef.current) {
+      skipNextProductAnalyticsRef.current = false;
+      return;
+    }
+
+    // Record personal browsing affinity for "Sana Özel Önerilenler" (works for all products)
+    const nowMs = Date.now();
+    const prevVisit = lastAffinityVisitRef.current;
+    if (!prevVisit || prevVisit.productId !== activeProduct.id || nowMs - prevVisit.at > 1500) {
+      lastAffinityVisitRef.current = { productId: activeProduct.id, at: nowMs };
+      setUserAffinity(recordUserProductVisit(activeProduct));
+    }
+
+    if (!activeProduct.fromFirestore) return;
+
+    let cancelled = false;
+    void recordProductView(activeProduct).then((recorded) => {
+      if (!recorded || cancelled) return;
+      const now = new Date();
+      setProductStatsMap((prev) => {
+        const existing = prev[activeProduct.id];
+        return {
+          ...prev,
+          [activeProduct.id]: {
+            productId: activeProduct.id,
+            viewCount: (existing?.viewCount ?? 0) + 1,
+            cartAddCount: existing?.cartAddCount ?? 0,
+            lastViewedAt: now,
+            createdAt: existing?.createdAt ?? now,
+            updatedAt: now,
+          },
+        };
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeView, activeProduct]);
+
+  // Track category browsing interest for personalized homepage recommendations
+  useEffect(() => {
+    if (activeView !== 'catalog' || !selectedCategory || selectedCategory === 'Tümü') return;
+    setUserAffinity(recordUserCategoryVisit(selectedCategory));
+  }, [activeView, selectedCategory]);
+
+  useEffect(() => {
+    if (!authReady) return;
+    if (!user || !user.emailVerified) {
       setWishlistIds(new Set());
+      setIsFirestoreAdmin(false);
+      setFirestoreAdminRole('super_admin');
+      setAdminCheckReady(true);
       if (!user) setUserProfile(null);
       return;
     }
+    let cancelled = false;
     const uid = user.uid;
+    const emailMatchesAdmin = user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+    setAdminCheckReady(emailMatchesAdmin);
+
     async function loadMemberData() {
       try {
-        const [wishSnap, profileSnap] = await Promise.all([
+        const [wishSnap, profileSnap, adminSnap] = await Promise.all([
           getDocs(query(collection(db, `users/${uid}/wishlist`), limit(50))),
           getDoc(doc(db, 'users', uid)),
+          emailMatchesAdmin
+            ? Promise.resolve(null)
+            : getDoc(doc(db, 'admins', uid)).catch(() => null),
         ]);
+        if (cancelled) return;
         setWishlistIds(new Set(wishSnap.docs.map((d) => d.id)));
+        const hasAdminDoc = Boolean(adminSnap && adminSnap.exists());
+        setIsFirestoreAdmin(hasAdminDoc);
+        if (hasAdminDoc && adminSnap) {
+          const rawRole = adminSnap.data()?.role;
+          setFirestoreAdminRole(VALID_ADMIN_ROLES.includes(rawRole) ? rawRole : 'super_admin');
+        } else {
+          setFirestoreAdminRole('super_admin');
+        }
         if (profileSnap.exists()) {
           const data = profileSnap.data();
           setUserProfile({
@@ -324,10 +612,22 @@ export default function App() {
         }
       } catch (err) {
         console.error('Member data fetch error:', err);
+      } finally {
+        if (!cancelled) setAdminCheckReady(true);
       }
     }
     loadMemberData();
+    return () => {
+      cancelled = true;
+    };
   }, [authReady, user]);
+
+  // Redirect non-admin users away from the admin view once auth & role check complete
+  useEffect(() => {
+    if (authReady && adminCheckReady && activeView === 'admin' && !isAdmin) {
+      setActiveView('store');
+    }
+  }, [authReady, adminCheckReady, activeView, isAdmin]);
 
   async function handleOpenAuth() {
     setAuthModalOpen(true);
@@ -336,6 +636,11 @@ export default function App() {
   async function handleSignOut() {
     await signOut(auth);
     setUserProfile(null);
+    setIsFirestoreAdmin(false);
+    setFirestoreAdminRole('super_admin');
+    if (activeView === 'admin') {
+      setActiveView('store');
+    }
     showToast('Oturum kapatıldı.');
   }
 
@@ -355,7 +660,9 @@ export default function App() {
     }
     if (slide.actionType === 'category' && slide.targetCategory) {
       setSelectedCategory(slide.targetCategory);
-      clearSearch();
+      setActiveView('catalog');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
     }
     if (slide.actionType === 'advisor') {
       setActiveView('advisor');
@@ -365,14 +672,28 @@ export default function App() {
   }
 
   function handleAddToCart(product: Product, variant: string, quantity = 1) {
+    const resolvedOpt = getVariantOption(product, variant);
+    const resolvedVariant = resolvedOpt.label;
+    const resolvedPrice = resolvedOpt.price;
+    const resolvedStock = resolvedOpt.stock;
+    if (resolvedStock <= 0) {
+      showToast(`${product.title} (${resolvedVariant}) şu an stokta yok.`);
+      return;
+    }
+
     setCart((prev) => {
       const existing = prev.find(
-        (item) => item.productId === product.id && item.variant === variant,
+        (item) => item.productId === product.id && item.variant === resolvedVariant,
       );
       if (existing) {
         return prev.map((item) =>
-          item.productId === product.id && item.variant === variant
-            ? { ...item, quantity: Math.min(product.stock || 50, item.quantity + quantity) }
+          item.productId === product.id && item.variant === resolvedVariant
+            ? {
+                ...item,
+                unitPrice: resolvedPrice,
+                maxStock: resolvedStock,
+                quantity: Math.min(resolvedStock || 50, item.quantity + quantity),
+              }
             : item,
         );
       }
@@ -382,17 +703,46 @@ export default function App() {
           productId: product.id,
           title: product.title,
           category: product.category,
-          variant,
-          quantity,
-          unitPrice: product.price,
+          variant: resolvedVariant,
+          quantity: Math.min(resolvedStock || 50, Math.max(1, quantity)),
+          unitPrice: resolvedPrice,
           imageUrl: product.imageUrl,
           svgVariant: product.svgVariant,
-          maxStock: product.stock,
+          maxStock: resolvedStock,
           fromFirestore: product.fromFirestore,
         },
       ];
     });
-    showToast(`${product.title} sepete eklendi.`);
+    const showVariantSuffix =
+      resolvedVariant && resolvedVariant !== 'Standart' && product.variants.length > 1;
+    showToast(
+      showVariantSuffix
+        ? `${product.title} (${resolvedVariant}) sepete eklendi.`
+        : `${product.title} sepete eklendi.`,
+    );
+
+    setUserAffinity(recordUserCartAffinity(product));
+
+    if (product.fromFirestore) {
+      void recordProductCartAdd(product).then((recorded) => {
+        if (!recorded) return;
+        const now = new Date();
+        setProductStatsMap((prev) => {
+          const existing = prev[product.id];
+          return {
+            ...prev,
+            [product.id]: {
+              productId: product.id,
+              viewCount: existing?.viewCount ?? 0,
+              cartAddCount: (existing?.cartAddCount ?? 0) + 1,
+              lastViewedAt: existing?.lastViewedAt ?? now,
+              createdAt: existing?.createdAt ?? now,
+              updatedAt: now,
+            },
+          };
+        });
+      });
+    }
   }
 
   function handleUpdateQuantity(productId: string, variant: string, delta: number) {
@@ -412,6 +762,11 @@ export default function App() {
     setCart((prev) =>
       prev.filter((item) => !(item.productId === productId && item.variant === variant)),
     );
+  }
+
+  function handleRemoveProductFromCart(product: Product) {
+    setCart((prev) => prev.filter((item) => item.productId !== product.id));
+    showToast(`${product.title} sepetten kaldırıldı.`);
   }
 
   async function handleToggleWishlist(productId: string) {
@@ -452,108 +807,70 @@ export default function App() {
     }
   }
 
-  async function handleSmartSearch(e: React.FormEvent) {
-    e.preventDefault();
-    const q = searchInput.trim();
-    if (!q) {
-      setAiMatchedIds(null);
-      setAiSearchNote('');
-      setAiSearchError('');
-      return;
-    }
-    setAiSearching(true);
-    setAiSearchError('');
-    try {
-      const response = await fetch('/api/ai/search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query: q,
-          catalog: products.map((p) => ({
-            id: p.id,
-            title: p.title,
-            category: p.category,
-            price: p.price,
-            stock: p.stock,
-            description: p.description,
-            material: p.material,
-            dimensions: p.dimensions,
-          })),
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Akıllı arama başarısız oldu.');
-      }
-      setAiMatchedIds(Array.isArray(data.matchedProductIds) ? data.matchedProductIds : []);
-      setAiSearchNote(String(data.explanation || ''));
-      setSelectedCategory('Tümü');
-      const el = document.getElementById('collection-section');
-      el?.scrollIntoView({ behavior: 'smooth' });
-    } catch (err) {
-      setAiSearchError(err instanceof Error ? err.message : 'Arama hatası oluştu.');
-    } finally {
-      setAiSearching(false);
-    }
-  }
-
-  function clearSearch() {
-    setSearchInput('');
-    setAiMatchedIds(null);
-    setAiSearchNote('');
-    setAiSearchError('');
-  }
-
   const displayedProducts = useMemo(() => {
-    let list = products.filter((p) => p.active);
-
-    if (aiMatchedIds !== null) {
-      const orderMap = new Map(aiMatchedIds.map((id, idx) => [id, idx]));
-      list = list.filter((p) => orderMap.has(p.id));
-      list.sort((a, b) => (orderMap.get(a.id) ?? 99) - (orderMap.get(b.id) ?? 99));
-      return list;
-    }
-
-    if (selectedCategory !== 'Tümü') {
-      list = list.filter((p) => p.category === selectedCategory);
-    }
-
-    if (sortBy === 'price-asc') {
-      return [...list].sort((a, b) => a.price - b.price);
-    }
-    if (sortBy === 'price-desc') {
-      return [...list].sort((a, b) => b.price - a.price);
-    }
-    return list;
-  }, [products, selectedCategory, sortBy, aiMatchedIds]);
+    return products.filter((p) => p.active);
+  }, [products]);
 
   const categoryCounts = useMemo(() => {
-    const counts: Record<'Tümü' | ProductCategory, number> = {
-      'Tümü': 0,
-      'Bal & Kahvaltılık': 0,
-      'Peynir & Tereyağı': 0,
-      'Rize Çayı': 0,
-      'Hediyelik Eşya': 0,
-    };
+    const counts = { Tümü: 0 } as Record<'Tümü' | ProductCategory, number>;
+    for (const cat of categories) {
+      counts[cat.name] = 0;
+    }
     for (const product of products) {
       if (!product.active) continue;
       counts['Tümü'] += 1;
       counts[product.category] = (counts[product.category] ?? 0) + 1;
     }
     return counts;
-  }, [products]);
+  }, [products, categories]);
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
+  const isRizesporCatalogSearch = useMemo(() => {
+    if (activeView !== 'catalog' || selectedCategory !== 'Tümü') return false;
+    const q = catalogSearchQuery.trim().toLocaleLowerCase('tr-TR');
+    if (!q) return false;
+    const matches = products.filter((p) => {
+      if (!p.active) return false;
+      const haystack =
+        `${p.title} ${p.description} ${p.category} ${p.material} ${p.badge}`.toLocaleLowerCase(
+          'tr-TR',
+        );
+      return haystack.includes(q);
+    });
+    return matches.length > 0 && matches.every((p) => p.category === 'Rizespor');
+  }, [activeView, selectedCategory, catalogSearchQuery, products]);
+
+  const isRizesporTheme =
+    (activeView === 'catalog' &&
+      (selectedCategory === 'Rizespor' || isRizesporCatalogSearch)) ||
+    (activeView === 'product' && activeProduct?.category === 'Rizespor');
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+    <div
+      className={`min-h-screen flex flex-col text-[#0F172A] transition-colors duration-200 ${
+        isRizesporTheme ? 'rizespor-page-theme' : 'bg-[#F8FAFC]'
+      }`}
+    >
+      {activeView !== 'admin' &&
+        storeSettings.announcementEnabled &&
+        storeSettings.announcementText.trim() && (
+          <div className="bg-[#0F172A] text-white text-center px-4 py-2 text-xs font-medium">
+            {storeSettings.announcementText}
+          </div>
+        )}
+
       <Header
         activeView={activeView}
+        isRizesporTheme={isRizesporTheme}
+        categories={categories}
         selectedCategory={selectedCategory}
         categoryCounts={categoryCounts}
+        products={displayedProducts}
+        onSelectProduct={handleOpenProduct}
         onSelectCategory={(category) => {
+          setCatalogSearchQuery('');
           setSelectedCategory(category);
-          clearSearch();
           setActiveView('catalog');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
@@ -566,13 +883,23 @@ export default function App() {
           setActiveView('cart');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
+        searchQuery={catalogSearchQuery}
+        onSearch={(query) => {
+          setCatalogSearchQuery(query);
+          setSelectedCategory('Tümü');
+          setActiveView('catalog');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        isLoggedIn={Boolean(user)}
+        onOpenAuth={handleOpenAuth}
       />
 
-      <main className="flex-1">
+      <main className="flex-1 min-w-0 overflow-x-clip">
         <PageNavigationBar
           activeView={activeView}
           selectedCategory={selectedCategory}
           activeProduct={activeProduct}
+          isRizesporTheme={isRizesporTheme}
           previousLabel={getNavLabel(previousNavSnapshot)}
           onBack={handleGoBack}
           onGoHome={() => {
@@ -581,7 +908,6 @@ export default function App() {
           }}
           onOpenCatalog={(category) => {
             setSelectedCategory(category);
-            clearSearch();
             setActiveView('catalog');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
@@ -589,300 +915,51 @@ export default function App() {
 
         {activeView === 'store' && (
           <>
-            {/* Section 1: 1-2-3-4-5 Sliding Hero Banner + Smart Search Bar */}
-            <section className="max-w-[1280px] mx-auto px-5 md:px-10 pt-5 md:pt-7 pb-0 space-y-4">
-              <HeroBannerCarousel onSlideAction={handleSlideAction} />
-
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1">
-                <form onSubmit={handleSmartSearch} className="flex-1 max-w-2xl">
-                  <label htmlFor="ai-search-input" className="sr-only">
-                    Akıllı yöresel ürün arama
-                  </label>
-                  <div className="flex rounded-xl overflow-hidden border border-[#CBD5E1] bg-[#FFFFFF] shadow-[0_1px_2px_rgba(15,23,42,0.04)] focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/15 transition-all">
-                    <div className="flex items-center pl-3.5 text-[#64748B]">
-                      <Search className="w-4 h-4" />
-                    </div>
-                    <input
-                      id="ai-search-input"
-                      type="text"
-                      value={searchInput}
-                      onChange={(e) => setSearchInput(e.target.value)}
-                      placeholder="Örn: Mıhlama için peynir ve tereyağı veya 2.000 TL altı hediye..."
-                      className="flex-1 min-w-0 px-3 py-3 text-sm bg-transparent text-[#0F172A] placeholder:text-[#64748B] focus:outline-none"
-                    />
-                    {searchInput && (
-                      <button
-                        type="button"
-                        onClick={clearSearch}
-                        aria-label="Aramayı temizle"
-                        className="px-2 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    )}
-                    <button
-                      type="submit"
-                      disabled={aiSearching}
-                      className="px-4 py-2 m-1 rounded-lg text-xs font-semibold bg-[#0F172A] text-white hover:bg-[#1E293B] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
-                    >
-                      {aiSearching && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                      Akıllı Ara
-                    </button>
-                  </div>
-                  {aiSearchError && (
-                    <p className="text-xs text-[#8C2F2F] mt-2">{aiSearchError}</p>
-                  )}
-                </form>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveView('advisor')}
-                  className="btn-secondary px-4 py-2.5 text-xs sm:text-sm whitespace-nowrap w-fit"
-                >
-                  Hediye Sepeti Önerisi Al
-                </button>
-              </div>
+            {/* Section 1: Modern Direct-Sales Shoppable Hero Banner */}
+            <section className="max-w-[1280px] mx-auto px-5 md:px-10 pt-5 md:pt-7 pb-0">
+              <HeroBannerCarousel
+                slides={storeSettings.heroSlides}
+                products={displayedProducts}
+                cart={cart}
+                freeShippingThreshold={storeSettings.freeShippingThreshold}
+                onSlideAction={handleSlideAction}
+                onOpenProduct={handleOpenProduct}
+                onAddToCart={handleAddToCart}
+                onBuyNow={(product, variant, quantity = 1) => {
+                  handleAddToCart(product, variant, quantity);
+                  setActiveView('cart');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onOpenAdvisor={() => {
+                  setActiveView('advisor');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
             </section>
 
-            {/* Section 2: Featured Regional Products Grid */}
+            {/* Section 2: Hepsiburada-Style Smart Showcase & Collection Grid */}
             <section
               id="collection-section"
-              className="max-w-[1280px] mx-auto px-5 md:px-10 pt-4 pb-8 md:pt-5 md:pb-12"
+              className="max-w-[1280px] mx-auto px-5 md:px-10 pt-5 pb-8 md:pt-6 md:pb-12"
             >
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 mb-6 md:mb-8">
-                {/* Desktop horizontal category tablist */}
-                <div
-                  role="tablist"
-                  aria-label="Ürün kategorileri"
-                  className="hidden md:flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] w-fit"
-                >
-                  {CATEGORIES.map((category) => {
-                    const active = selectedCategory === category && aiMatchedIds === null;
-                    return (
-                      <button
-                        key={category}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => {
-                          setSelectedCategory(category);
-                          if (aiMatchedIds !== null) clearSearch();
-                        }}
-                        className={`px-3.5 py-2 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                          active
-                            ? 'bg-[#FFFFFF] text-[#0F172A] border border-[#E2E8F0]'
-                            : 'text-[#475569] hover:text-[#0F172A] border border-transparent'
-                        }`}
-                      >
-                        {category}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Mobile dropdown + sort row */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between md:justify-end gap-2.5 sm:gap-4 text-xs text-[#475569] w-full md:w-auto">
-                  <div className="grid grid-cols-2 md:flex items-center gap-2.5 md:gap-4 w-full md:w-auto">
-                    <select
-                      aria-label="Ürün kategorisi"
-                      value={selectedCategory}
-                      onChange={(e) => {
-                        setSelectedCategory(e.target.value as typeof selectedCategory);
-                        if (aiMatchedIds !== null) clearSearch();
-                      }}
-                      className="md:hidden w-full min-w-0 px-3 py-2.5 rounded-md bg-[#FFFFFF] border border-[#E2E8F0] text-[#0F172A] text-xs font-medium cursor-pointer focus:outline-none focus:border-[#1D4ED8]"
-                    >
-                      {CATEGORIES.map((category) => (
-                        <option key={category} value={category}>
-                          {category}
-                        </option>
-                      ))}
-                    </select>
-
-                    <span className="hidden md:inline tabular-nums whitespace-nowrap">
-                      {displayedProducts.length} ürün
-                    </span>
-
-                    <select
-                      aria-label="Sıralama"
-                      value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                      className="w-full md:w-auto min-w-0 px-3 py-2.5 md:py-2 rounded-md bg-[#FFFFFF] border border-[#E2E8F0] text-[#0F172A] text-xs cursor-pointer focus:outline-none focus:border-[#1D4ED8]"
-                    >
-                      <option value="featured">Öne Çıkanlar</option>
-                      <option value="price-asc">Fiyat: Artan</option>
-                      <option value="price-desc">Fiyat: Azalan</option>
-                    </select>
-                  </div>
-
-                  <span className="md:hidden tabular-nums text-[11px] text-[#64748B]">
-                    {displayedProducts.length} ürün listeleniyor
-                  </span>
-                </div>
-              </div>
-
-              {aiMatchedIds !== null && (
-                <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg bg-[#FFFFFF] border border-[#E2E8F0] px-5 py-4">
-                  <div className="space-y-0.5">
-                    <p className="text-xs font-medium text-[#1D4ED8]">
-                      Akıllı Arama Sonucu · “{searchInput}”
-                    </p>
-                    <p className="text-xs text-[#475569]">
-                      {aiSearchNote || `${displayedProducts.length} eşleşen yöresel ürün bulundu.`}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={clearSearch}
-                    className="text-xs font-medium text-[#0F172A] underline underline-offset-4 hover:text-[#1D4ED8] cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    Tüm Ürünleri Göster
-                  </button>
-                </div>
-              )}
-
-              {catalogLoading ? (
-                <div className="py-16 flex items-center justify-center gap-2 text-sm text-[#475569]">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Yöresel ürünler yükleniyor...
-                </div>
-              ) : displayedProducts.length === 0 ? (
-                <div className="py-16 text-center rounded-lg bg-[#FFFFFF] border border-[#E2E8F0] space-y-3">
-                  <p className="font-display text-xl text-[#0F172A]">Eşleşen ürün bulunamadı</p>
-                  <p className="text-sm text-[#475569]">
-                    Farklı bir kategori seçin veya arama ifadenizi genişletin.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategory('Tümü');
-                      clearSearch();
-                    }}
-                    className="btn-secondary px-5 py-2.5 text-xs"
-                  >
-                    Filtreleri Temizle
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4">
-                  {displayedProducts.map((product) => {
-                    const wishlisted = wishlistIds.has(product.id);
-                    return (
-                      <article
-                        key={product.id}
-                        className="group bg-[#FFFFFF] border border-[#E2E8F0] rounded-lg p-2.5 sm:p-3 flex flex-col justify-between transition-all duration-200 hover:border-[#CBD5E1] hover:-translate-y-0.5 min-w-0"
-                      >
-                        <div className="min-w-0">
-                          <div className="relative mb-2.5 rounded-md overflow-hidden">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenProduct(product)}
-                              className="w-full block text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
-                            >
-                              <ProductVisual
-                                imageUrl={product.imageUrl}
-                                svgVariant={product.svgVariant}
-                                title={product.title}
-                                category={product.category}
-                                className="aspect-square w-full"
-                              />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleWishlist(product.id)}
-                              aria-label={wishlisted ? 'Favorilerden çıkar' : 'Favorilere ekle'}
-                              className={`absolute top-2 right-2 w-8 h-8 rounded-full bg-[#FFFFFF]/92 backdrop-blur-sm border border-[#E2E8F0] shadow-xs flex items-center justify-center transition-all cursor-pointer active:scale-90 ${
-                                wishlisted ? 'text-[#1D4ED8]' : 'text-[#475569] hover:text-[#0F172A]'
-                              }`}
-                            >
-                              <Heart className={`w-3.5 h-3.5 ${wishlisted ? 'fill-current' : ''}`} />
-                            </button>
-                          </div>
-
-                          <div className="text-[11px] text-[#475569] mb-1 truncate">
-                            <span>{product.category}</span>
-                            {product.badge && (
-                              <>
-                                <span aria-hidden="true"> · </span>
-                                <span className="text-[#1D4ED8] font-medium">{product.badge}</span>
-                              </>
-                            )}
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => handleOpenProduct(product)}
-                            className="text-left cursor-pointer block w-full"
-                          >
-                            <h2 className="font-display text-sm font-medium text-[#0F172A] leading-snug line-clamp-2 min-h-[2.45rem] group-hover:text-[#1D4ED8] transition-colors">
-                              {product.title}
-                            </h2>
-                          </button>
-                        </div>
-
-                        <div className="flex flex-col gap-2 pt-2.5 mt-2.5 border-t border-[#E2E8F0]">
-                          <span className="font-mono text-sm font-semibold tabular-nums text-[#0F172A]">
-                            {formatTRY(product.price)}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={product.stock <= 0}
-                            onClick={() =>
-                              handleAddToCart(product, product.variants[0] || 'Standart', 1)
-                            }
-                            className="btn-outline-accent w-full py-2.5 px-2.5 text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
-                          >
-                            {product.stock > 0 && <ShoppingBag className="w-3.5 h-3.5 shrink-0" />}
-                            <span>{product.stock <= 0 ? 'Tükendi' : 'Sepete Ekle'}</span>
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-
-            {/* Section 3: Karadeniz Heritage & Cold-Chain Assurance */}
-            <section className="max-w-[1280px] mx-auto px-5 md:px-10 py-14 md:py-20 border-t border-[#E2E8F0]">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-                <div className="lg:col-span-5 space-y-4">
-                  <h2 className="font-display text-3xl md:text-4xl font-medium text-[#0F172A] leading-tight">
-                    Rize sofrasını eksiksiz kuran yöresel güvence.
-                  </h2>
-                </div>
-                <div className="lg:col-span-7 space-y-6">
-                  <p className="text-base text-[#475569] leading-relaxed max-w-2xl">
-                    Katkısız yayla balını, haftalık taze yayık tereyağını ve uzayan kolot peynirini
-                    doğru sıcaklığı koruyan ambalajlarla Türkiye’nin dört bir yanına gönderiyoruz.
-                    Hediyelik Rize bezi ve bakır sahanlar özenli hediye kutusunda ulaşır.
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-4 border-t border-[#E2E8F0] text-sm">
-                    <div>
-                      <p className="font-display text-lg font-semibold tabular-nums text-[#0F172A]">
-                        ₺1.500+
-                      </p>
-                      <p className="text-xs text-[#475569] mt-1">Tüm siparişlerde ücretsiz kargo</p>
-                    </div>
-                    <div>
-                      <p className="font-display text-lg font-semibold text-[#0F172A]">
-                        Soğuk Zincir
-                      </p>
-                      <p className="text-xs text-[#475569] mt-1">
-                        Peynir ve tereyağında buz akülü paketleme
-                      </p>
-                    </div>
-                    <div>
-                      <p className="font-display text-lg font-semibold text-[#0F172A]">
-                        %100 Doğal
-                      </p>
-                      <p className="text-xs text-[#475569] mt-1">
-                        Rize yaylalarından katkısız üretim
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <StorefrontCollectionSection
+                products={displayedProducts}
+                categories={categories}
+                catalogLoading={catalogLoading}
+                cart={cart}
+                wishlistIds={wishlistIds}
+                productStatsMap={productStatsMap}
+                userAffinity={userAffinity}
+                onOpenProduct={handleOpenProduct}
+                onToggleWishlist={handleToggleWishlist}
+                onAddToCart={handleAddToCart}
+                onRemoveFromCart={handleRemoveProductFromCart}
+                onOpenCatalog={(category) => {
+                  setSelectedCategory(category);
+                  setActiveView('catalog');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
             </section>
           </>
         )}
@@ -890,19 +967,23 @@ export default function App() {
         {activeView === 'catalog' && (
           <CatalogView
             products={products}
+            categories={categories}
+            cart={cart}
             selectedCategory={selectedCategory}
             onCategoryChange={(category) => {
               setSelectedCategory(category);
-              clearSearch();
             }}
             wishlistIds={wishlistIds}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
+            onRemoveFromCart={handleRemoveProductFromCart}
             onSelectProduct={handleOpenProduct}
             onBackToHome={() => {
               setActiveView('store');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+            searchQuery={catalogSearchQuery}
+            onSearchQueryChange={setCatalogSearchQuery}
           />
         )}
 
@@ -910,9 +991,19 @@ export default function App() {
           <ProductDetailView
             product={activeProduct}
             allProducts={products}
+            cart={cart}
             isWishlisted={wishlistIds.has(activeProduct.id)}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
+            onUpdateCartQuantity={handleUpdateQuantity}
+            onRemoveCartItem={(productId, variant) => {
+              handleRemoveItem(productId, variant);
+              showToast(`${activeProduct.title} (${variant}) sepetten kaldırıldı.`);
+            }}
+            onOpenCart={() => {
+              setActiveView('cart');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             onBuyNow={(product, variant, quantity) => {
               handleAddToCart(product, variant, quantity);
               setActiveView('cart');
@@ -921,7 +1012,6 @@ export default function App() {
             onSelectProduct={handleOpenProduct}
             onSelectCategory={(category) => {
               setSelectedCategory(category);
-              clearSearch();
               setActiveView('catalog');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
@@ -932,6 +1022,8 @@ export default function App() {
             onNotify={showToast}
             currentUserId={user?.uid}
             currentUserName={userProfile?.fullName || user?.displayName || ''}
+            currentUserEmailVerified={Boolean(user?.emailVerified)}
+            freeShippingThreshold={storeSettings.freeShippingThreshold}
           />
         )}
 
@@ -951,23 +1043,44 @@ export default function App() {
             isAdmin={isAdmin}
             onSignIn={handleOpenAuth}
             refreshKey={ordersRefreshKey}
+            initialTrackingCode={activeTrackingCode}
+            onTrackingCodeChange={(code) => setActiveTrackingCode(code)}
           />
         )}
 
-        {activeView === 'admin' && (
+        {activeView === 'admin' && isAdmin && (
           <AdminView
             user={user}
             isAdmin={isAdmin}
+            adminRole={adminRole}
             products={products}
+            categories={categories}
             catalogSynced={catalogSynced}
+            categoriesSynced={categoriesSynced}
+            storeSettings={storeSettings}
+            onStoreSettingsChanged={setStoreSettings}
+            onOpenStore={() => {
+              setActiveView('store');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onSignOut={() => {
+              void handleSignOut();
+            }}
+            onPreviewProduct={(product) => {
+              skipNextProductAnalyticsRef.current = true;
+              handleOpenProduct(product);
+            }}
             onSignIn={handleOpenAuth}
             onCatalogChanged={loadCatalog}
+            onCategoriesChanged={loadCategories}
+            onProductStatsChanged={loadProductStats}
           />
         )}
 
         {activeView === 'account' && (
           <AccountView
             user={user}
+            isAdmin={isAdmin}
             profile={userProfile}
             wishlistCount={wishlistIds.size}
             onProfileSaved={setUserProfile}
@@ -978,7 +1091,6 @@ export default function App() {
             }}
             onSelectCategory={(category) => {
               setSelectedCategory(category);
-              clearSearch();
               setActiveView('catalog');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
@@ -988,8 +1100,50 @@ export default function App() {
 
         {activeView === 'about' && (
           <AboutView
-            onExplore={() => setActiveView('store')}
-            onOpenAdvisor={() => setActiveView('advisor')}
+            products={displayedProducts}
+            categories={categories}
+            storeSettings={storeSettings}
+            onExplore={() => {
+              setCatalogSearchQuery('');
+              setSelectedCategory('Tümü');
+              setActiveView('catalog');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onSelectCategory={(category) => {
+              setCatalogSearchQuery('');
+              setSelectedCategory(category);
+              setActiveView('catalog');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenAdvisor={() => {
+              setActiveView('advisor');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenWomenProject={() => {
+              setActiveView('women-project');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onTrackOrder={() => {
+              setActiveView('orders');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {activeView === 'women-project' && (
+          <WomenEntrepreneursView
+            products={products}
+            cart={cart}
+            wishlistIds={wishlistIds}
+            onSelectProduct={handleOpenProduct}
+            onAddToCart={handleAddToCart}
+            onToggleWishlist={handleToggleWishlist}
+            onOpenCatalog={(category) => {
+              setSelectedCategory(category);
+              setActiveView('catalog');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onNotify={showToast}
           />
         )}
 
@@ -999,6 +1153,8 @@ export default function App() {
             user={user}
             userProfile={userProfile}
             catalogSynced={catalogSynced}
+            freeShippingThreshold={storeSettings.freeShippingThreshold}
+            standardShippingFee={storeSettings.standardShippingFee}
             onNavigate={(view) => {
               setActiveView(view);
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1007,69 +1163,34 @@ export default function App() {
             onRemoveItem={handleRemoveItem}
             onClearCart={() => setCart([])}
             onOpenAuth={() => setAuthModalOpen(true)}
-            onOrderComplete={() => {
+            onOrderComplete={(_orderNumber, trackingCode) => {
               setOrdersRefreshKey((k) => k + 1);
-              showToast('Siparişiniz kaydedildi.');
+              showToast(`Siparişiniz kaydedildi · Takip Kodu: ${trackingCode}`);
+            }}
+            onTrackOrder={(trackingCode) => {
+              setActiveTrackingCode(trackingCode);
+              setActiveView('orders');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />
         )}
       </main>
 
-      {/* Quiet Footer */}
-      <footer className="border-t border-[#E2E8F0] bg-[#FFFFFF] mt-8">
-        <div className="max-w-[1280px] mx-auto px-5 md:px-10 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-[#475569]">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-display text-sm font-semibold text-[#0F172A]">
-              rizemarket.net
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>© 2026</span>
-            <span aria-hidden="true">·</span>
-            <span>Merkez, Rize</span>
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveView('about');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="hover:text-[#0F172A] underline underline-offset-4 cursor-pointer"
-            >
-              Hikâyemiz
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-5">
-            {user ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setActiveView('account')}
-                  className="truncate max-w-[200px] hover:text-[#0F172A] cursor-pointer"
-                >
-                  {user.email || user.displayName}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="inline-flex items-center gap-1.5 text-[#0F172A] hover:text-[#1D4ED8] cursor-pointer whitespace-nowrap"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  Çıkış Yap
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAuthModalOpen(true)}
-                className="text-[#0F172A] underline underline-offset-4 hover:text-[#1D4ED8] cursor-pointer whitespace-nowrap"
-              >
-                Giriş Yap / Üye Ol
-              </button>
-            )}
-          </div>
-        </div>
-      </footer>
+      <Footer
+        activeView={activeView}
+        categories={categories}
+        selectedCategory={selectedCategory}
+        user={user}
+        isAdmin={isAdmin}
+        onNavigate={(view) => setActiveView(view)}
+        onSelectCategory={(category) => {
+          setCatalogSearchQuery('');
+          setSelectedCategory(category);
+          setActiveView('catalog');
+        }}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        onSignOut={handleSignOut}
+      />
 
       {/* Modals & Drawers */}
 
@@ -1084,7 +1205,11 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 rounded-md bg-[#0F172A] text-[#FFFFFF] px-4 py-3 text-xs font-medium border border-[#1E293B]"
+          className={`fixed bottom-5 right-5 z-50 rounded-md text-[#FFFFFF] px-4 py-3 text-xs font-medium border ${
+            isRizesporTheme
+              ? 'bg-gradient-to-r from-[#005B31] to-[#003E80] border-[#86EFAC]/40 shadow-[0_8px_24px_-6px_rgba(0,75,155,0.45)]'
+              : 'bg-[#0F172A] border-[#1E293B]'
+          }`}
         >
           {toast}
         </div>

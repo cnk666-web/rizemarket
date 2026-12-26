@@ -48,7 +48,7 @@ export function ThemeToggle() {
         title={activeLabel}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="w-9 h-9 rounded-full border border-[#E2E8F0] bg-[#FFFFFF] text-[#334155] hover:text-[#0F172A] hover:border-[#CBD5E1] shadow-xs flex items-center justify-center cursor-pointer transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+        className="w-9 h-9 rounded-full border border-[#E2E8F0] bg-[#FFFFFF] text-[#334155] hover:text-[#0F172A] hover:border-[#CBD5E1] shadow-xs flex items-center justify-center cursor-pointer transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
       >
         <ActiveIcon className="w-4 h-4" />
       </button>
@@ -80,7 +80,7 @@ export function ThemeToggle() {
                 }}
                 className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer text-left ${
                   selected
-                    ? 'bg-[#EFF6FF] text-[#1D4ED8]'
+                    ? 'bg-[#FFF7ED] text-[#EA580C]'
                     : 'text-[#334155] hover:bg-[#F1F5F9] hover:text-[#0F172A]'
                 }`}
               >
@@ -126,7 +126,7 @@ export function ThemeSegmentedControl() {
             onClick={() => setMode(option.id)}
             className={`inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
               selected
-                ? 'bg-[#FFFFFF] text-[#1D4ED8] border border-[#E2E8F0] shadow-xs font-semibold'
+                ? 'bg-[#FFFFFF] text-[#EA580C] border border-[#E2E8F0] shadow-xs font-semibold'
                 : 'text-[#475569] hover:text-[#0F172A] border border-transparent'
             }`}
           >

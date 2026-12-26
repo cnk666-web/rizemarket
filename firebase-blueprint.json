@@ -2,18 +2,50 @@
   "entities": {
     "Admin": {
       "title": "Admin",
-      "description": "Authorized store administrator entry keyed by Firebase Auth UID.",
+      "description": "Authorized store administrator entry keyed by Firebase Auth UID with optional role.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "orders", "catalog", "editor"] },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "createdAt"]
     },
+    "Category": {
+      "title": "Category",
+      "description": "Storefront product category managed by administrators.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "subtitle": { "type": "string", "maxLength": 140 },
+        "icon": {
+          "type": "string",
+          "enum": [
+            "droplet",
+            "milk",
+            "leaf",
+            "apple",
+            "flag",
+            "croissant",
+            "wheat",
+            "gift",
+            "tag",
+            "coffee",
+            "package",
+            "sparkles"
+          ]
+        },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "subtitle", "icon", "sortOrder", "createdAt", "updatedAt"]
+    },
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Private member profile and saved default shipping preferences owned strictly by the user.",
+      "description": "Private member profile and saved default shipping preferences owned strictly by the user; listable by admins.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -33,17 +65,27 @@
       "type": "object",
       "properties": {
         "title": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "category": { "type": "string", "enum": ["Bal & Kahvaltılık", "Peynir & Tereyağı", "Rize Çayı", "Hediyelik Eşya"] },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
         "sku": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "price": { "type": "number" },
+        "compareAtPrice": { "type": "number" },
+        "costPrice": { "type": "number" },
+        "taxRate": { "type": "integer", "enum": [1, 10, 20] },
+        "barcode": { "type": "string", "maxLength": 40 },
+        "weightGrams": { "type": "integer" },
+        "seoTitle": { "type": "string", "maxLength": 120 },
+        "seoDescription": { "type": "string", "maxLength": 240 },
         "stock": { "type": "integer" },
         "description": { "type": "string", "minLength": 10, "maxLength": 1500 },
         "material": { "type": "string", "minLength": 2, "maxLength": 200 },
         "dimensions": { "type": "string", "minLength": 2, "maxLength": 120 },
         "imageUrl": { "type": "string", "maxLength": 300 },
+        "imageUrls": { "type": "array" },
         "svgVariant": { "type": "string", "maxLength": 40 },
         "badge": { "type": "string", "maxLength": 40 },
         "variants": { "type": "array" },
+        "variantOptions": { "type": "array" },
+        "isWomenCraft": { "type": "boolean" },
         "active": { "type": "boolean" },
         "featured": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -70,22 +112,45 @@
     },
     "Order": {
       "title": "Order",
-      "description": "Customer order record with isolated shipping PII accessible only to the owner or admin.",
+      "description": "Customer or guest order record with isolated shipping PII and cargo tracking metadata.",
       "type": "object",
       "properties": {
         "orderNumber": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isGuest": { "type": "boolean" },
+        "trackingCode": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^RZM-[A-Z0-9]{4}-[A-Z0-9]{4}$" },
         "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
         "customerPhone": { "type": "string", "minLength": 7, "maxLength": 30 },
         "shippingAddress": { "type": "string", "minLength": 10, "maxLength": 300 },
         "shippingCity": { "type": "string", "minLength": 2, "maxLength": 60 },
         "postalCode": { "type": "string", "minLength": 3, "maxLength": 16 },
         "paymentMethod": { "type": "string", "enum": ["Kapıda Ödeme", "Kredi Kartı"] },
+        "paymentStatus": { "type": "string", "enum": ["Ödeme Bekliyor", "Ödendi", "İade Edildi", "Kısmi İade"] },
         "status": { "type": "string", "enum": ["Hazırlanıyor", "Kargoda", "Teslim Edildi", "İptal Edildi"] },
+        "returnStatus": { "type": "string", "enum": ["Yok", "İade Talep Edildi", "İnceleniyor", "İade Onaylandı", "İade Tamamlandı", "Reddedildi"] },
+        "returnReason": { "type": "string", "maxLength": 300 },
+        "refundAmount": { "type": "number" },
+        "invoiceType": { "type": "string", "enum": ["Bireysel", "Kurumsal"] },
+        "invoiceTitle": { "type": "string", "maxLength": 160 },
+        "invoiceTaxNumber": { "type": "string", "maxLength": 20 },
+        "invoiceTaxOffice": { "type": "string", "maxLength": 80 },
+        "invoiceNumber": { "type": "string", "maxLength": 40 },
+        "source": { "type": "string", "enum": ["web", "phone", "whatsapp", "manual"] },
+        "statusHistory": { "type": "array" },
         "subtotal": { "type": "number" },
         "shippingFee": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "couponCode": { "type": "string", "maxLength": 40 },
         "total": { "type": "number" },
         "itemCount": { "type": "integer" },
+        "customerNote": { "type": "string", "maxLength": 500 },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "carrier": { "type": "string", "maxLength": 60 },
+        "cargoTrackingNumber": { "type": "string", "maxLength": 80 },
+        "cargoTrackingUrl": { "type": "string", "maxLength": 300 },
+        "estimatedDelivery": { "type": "string", "maxLength": 60 },
+        "cancelReason": { "type": "string", "maxLength": 300 },
+        "stockAdjusted": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -107,6 +172,51 @@
         "updatedAt"
       ]
     },
+    "OrderTracking": {
+      "title": "OrderTracking",
+      "description": "PII-free public order status projection keyed by high-entropy tracking code.",
+      "type": "object",
+      "properties": {
+        "trackingCode": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^RZM-[A-Z0-9]{4}-[A-Z0-9]{4}$" },
+        "orderNumber": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isGuest": { "type": "boolean" },
+        "recipientLabel": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "shippingCity": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "paymentMethod": { "type": "string", "enum": ["Kapıda Ödeme", "Kredi Kartı"] },
+        "status": { "type": "string", "enum": ["Hazırlanıyor", "Kargoda", "Teslim Edildi", "İptal Edildi"] },
+        "subtotal": { "type": "number" },
+        "shippingFee": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "itemCount": { "type": "integer" },
+        "itemsSummary": { "type": "array" },
+        "carrier": { "type": "string", "maxLength": 60 },
+        "cargoTrackingNumber": { "type": "string", "maxLength": 80 },
+        "cargoTrackingUrl": { "type": "string", "maxLength": 300 },
+        "estimatedDelivery": { "type": "string", "maxLength": 60 },
+        "cancelReason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "trackingCode",
+        "orderNumber",
+        "orderId",
+        "isGuest",
+        "recipientLabel",
+        "shippingCity",
+        "paymentMethod",
+        "status",
+        "subtotal",
+        "shippingFee",
+        "total",
+        "itemCount",
+        "itemsSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "OrderItem": {
       "title": "OrderItem",
       "description": "Single line item stored in the order's items subcollection.",
@@ -116,6 +226,7 @@
         "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "minLength": 1, "maxLength": 120 },
         "variant": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 60 },
         "quantity": { "type": "integer" },
         "unitPrice": { "type": "number" },
         "imageUrl": { "type": "string", "maxLength": 300 },
@@ -155,28 +266,296 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "title", "summary", "recommendedIds", "createdAt"]
+    },
+    "WomenProducerApplication": {
+      "title": "WomenProducerApplication",
+      "description": "Direct-purchase supplier application submitted by a woman entrepreneur or women's cooperative; strictly admin-only read/update/delete.",
+      "type": "object",
+      "properties": {
+        "applicantName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "workshopName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "productCategory": {
+          "type": "string",
+          "enum": [
+            "Reçel & Marmelat",
+            "El Dokuma / Feretiko",
+            "Yöresel Tatlı & Fırın",
+            "Turşu & Kiler",
+            "Çay & Yayla Bitkileri",
+            "Süt Ürünleri & Bal",
+            "El Sanatları & Hediyelik",
+            "Diğer"
+          ]
+        },
+        "productionScale": {
+          "type": "string",
+          "enum": [
+            "Küçük Ölçekli Ev Üretimi",
+            "Düzenli Atölye Üretimi",
+            "Kooperatif / Toplu Üretim"
+          ]
+        },
+        "productSummary": { "type": "string", "minLength": 15, "maxLength": 1200 },
+        "status": {
+          "type": "string",
+          "enum": ["Yeni Başvuru", "İnceleniyor", "Onaylandı", "Arşivlendi"]
+        },
+        "adminNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "applicantName",
+        "workshopName",
+        "phone",
+        "email",
+        "district",
+        "productCategory",
+        "productionScale",
+        "productSummary",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Promotional discount coupon managed by administrators.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 240 },
+        "discountType": { "type": "string", "enum": ["fixed", "percent"] },
+        "discountValue": { "type": "number" },
+        "minCartAmount": { "type": "number" },
+        "category": { "type": "string", "maxLength": 60 },
+        "expiresLabel": { "type": "string", "maxLength": 40 },
+        "expiresAt": { "type": "string", "maxLength": 10 },
+        "perUserLimit": { "type": "integer" },
+        "autoApply": { "type": "boolean" },
+        "usageLimit": { "type": "integer" },
+        "usedCount": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code",
+        "title",
+        "description",
+        "discountType",
+        "discountValue",
+        "minCartAmount",
+        "category",
+        "expiresLabel",
+        "usageLimit",
+        "usedCount",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductReview": {
+      "title": "ProductReview",
+      "description": "Customer product review moderated by store administrators.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 60 },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "minLength": 5, "maxLength": 1200 },
+        "variant": { "type": "string", "maxLength": 80 },
+        "dateLabel": { "type": "string", "maxLength": 40 },
+        "helpfulCount": { "type": "integer" },
+        "approved": { "type": "boolean" },
+        "adminReply": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "productId",
+        "productTitle",
+        "userId",
+        "authorName",
+        "rating",
+        "comment",
+        "approved",
+        "adminReply",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportRequest": {
+      "title": "SupportRequest",
+      "description": "Customer support message owned by the submitting user and answered by admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "topic": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["Yanıt Bekliyor", "İnceleniyor", "Yanıtlandı", "Kapatıldı"] },
+        "adminReply": { "type": "string", "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "topic",
+        "subject",
+        "message",
+        "status",
+        "adminReply",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Storefront configuration including shipping fees, announcement banner, contact info, and hero slides.",
+      "type": "object",
+      "properties": {
+        "freeShippingThreshold": { "type": "number" },
+        "standardShippingFee": { "type": "number" },
+        "announcementEnabled": { "type": "boolean" },
+        "announcementText": { "type": "string", "maxLength": 200 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "contactAddress": { "type": "string", "maxLength": 240 },
+        "instagramUrl": { "type": "string", "maxLength": 240 },
+        "heroSlides": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "freeShippingThreshold",
+        "standardShippingFee",
+        "announcementEnabled",
+        "announcementText",
+        "contactPhone",
+        "contactEmail",
+        "contactAddress",
+        "instagramUrl",
+        "heroSlides",
+        "updatedAt"
+      ]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable audit trail recording administrative changes.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetType": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 320 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "CustomerNote": {
+      "title": "CustomerNote",
+      "description": "Admin-only CRM notes and segmentation tags keyed by member UID or guest key.",
+      "type": "object",
+      "properties": {
+        "customerKey": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tags": { "type": "array" },
+        "note": { "type": "string", "maxLength": 1000 },
+        "updatedBy": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerKey", "tags", "note", "updatedBy", "updatedAt"]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Immutable inventory ledger entry tracking stock increases and deductions.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "productTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "delta": { "type": "integer" },
+        "previousStock": { "type": "integer" },
+        "nextStock": { "type": "integer" },
+        "reason": {
+          "type": "string",
+          "enum": ["Manuel Güncelleme", "Sipariş Düşümü", "İptal / İade Girişi", "CSV Toplu Güncelleme", "İlk Sayım"]
+        },
+        "referenceCode": { "type": "string", "maxLength": 60 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "sku", "productTitle", "delta", "previousStock", "nextStock", "reason", "actorUid", "actorEmail", "createdAt"]
+    },
+    "CmsPage": {
+      "title": "CmsPage",
+      "description": "Editable storefront corporate and legal content page.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "enum": ["about", "distance-sales", "returns-policy", "kvkk", "faq"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "content": { "type": "string", "minLength": 10, "maxLength": 12000 },
+        "published": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "subtitle", "content", "published", "updatedAt"]
+    },
+    "ProductStat": {
+      "title": "ProductStat",
+      "description": "PII-free aggregate product popularity counters tracking real storefront views and add-to-cart events.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "viewCount": { "type": "integer" },
+        "cartAddCount": { "type": "integer" },
+        "lastViewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "viewCount", "cartAddCount", "lastViewedAt", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/Admin" },
-      "description": "Authorized admin accounts keyed by UID."
+      "description": "Authorized admin accounts keyed by UID with role-based permissions."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Public storefront categories managed exclusively by super_admin and catalog admins."
     },
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },
-      "description": "Public storefront product catalog; writable only by admins."
+      "description": "Public storefront product catalog; writable by super_admin and catalog admins (stock adjustable by orders admins)."
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },
-      "description": "Customer orders containing shipping PII; restricted to order owner and admins."
+      "description": "Customer orders containing shipping PII; restricted to order owner, super_admin, and orders admins."
     },
     "/orders/{orderId}/items/{itemId}": {
       "schema": { "$ref": "#/entities/OrderItem" },
       "description": "Line items for an order; protected via parent order Master Gate."
     },
+    "/orderTracking/{trackingCode}": {
+      "schema": { "$ref": "#/entities/OrderTracking" },
+      "description": "PII-free single-document order status tracking projection keyed by unique tracking code."
+    },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private user profile and default shipping address; accessible only to the owning user."
+      "description": "Private user profile and default shipping address; accessible to owning user, super_admin, and orders admins."
     },
     "/users/{userId}/wishlist/{productId}": {
       "schema": { "$ref": "#/entities/WishlistEntry" },
@@ -185,6 +564,46 @@
     "/users/{userId}/recommendations/{recId}": {
       "schema": { "$ref": "#/entities/SavedRecommendation" },
       "description": "Saved AI shopping consultations scoped to the owning user."
+    },
+    "/womenProducerApplications/{applicationId}": {
+      "schema": { "$ref": "#/entities/WomenProducerApplication" },
+      "description": "Incoming supplier applications from women entrepreneurs; readable/updatable by super_admin and catalog admins."
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Public storefront promotional coupons; writable by super_admin and catalog admins."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ProductReview" },
+      "description": "Customer product reviews moderated by super_admin and editor admins."
+    },
+    "/supportRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/SupportRequest" },
+      "description": "Customer support messages isolated to the owner, super_admin, and orders admins."
+    },
+    "/storeSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Storefront configuration settings readable by all and writable by super_admin and editor admins."
+    },
+    "/adminAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Immutable admin action audit trail strictly restricted to admins."
+    },
+    "/customerNotes/{customerKey}": {
+      "schema": { "$ref": "#/entities/CustomerNote" },
+      "description": "Private admin-only CRM notes and segmentation tags for members and guest buyers."
+    },
+    "/stockMovements/{movementId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Immutable inventory movement history log for stock adjustments, order deductions, and CSV imports."
+    },
+    "/storePages/{pageKey}": {
+      "schema": { "$ref": "#/entities/CmsPage" },
+      "description": "Public corporate and legal CMS pages editable by super_admin and editor admins."
+    },
+    "/productStats/{productId}": {
+      "schema": { "$ref": "#/entities/ProductStat" },
+      "description": "Public PII-free product view and add-to-cart counters; incrementable by +1 for existing products and resettable by super_admin and catalog admins."
     }
   }
 }

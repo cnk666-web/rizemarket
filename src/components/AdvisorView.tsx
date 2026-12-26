@@ -16,6 +16,10 @@ import type { ChatMessage, Product, SavedRecommendation } from '../types';
 import { db, formatTRY, handleFirestoreError, OperationType } from '../lib/firebase';
 import { sanitizeSlugId } from '../lib/validation';
 import { ProductVisual } from './ProductVisual';
+import { isWomenCraftProduct } from '../lib/womenCraft';
+import { WomenCraftBadge } from './WomenCraftBadge';
+import { getProductVariantOptions, getVariantOption } from '../lib/productVariants';
+import { LiveViewersIndicator } from './LiveViewersIndicator';
 
 interface AdvisorViewProps {
   products: Product[];
@@ -51,6 +55,7 @@ export function AdvisorView({
   const [errorMsg, setErrorMsg] = useState('');
   const [savedList, setSavedList] = useState<SavedRecommendation[]>([]);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [selectedVariantByCard, setSelectedVariantByCard] = useState<Record<string, string>>({});
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -114,17 +119,21 @@ export function AdvisorView({
             .filter((m) => m.id !== 'welcome')
             .slice(-6)
             .map((m) => ({ role: m.role, text: m.text })),
-          catalog: products.map((p) => ({
-            id: p.id,
-            title: p.title,
-            category: p.category,
-            price: p.price,
-            stock: p.stock,
-            description: p.description,
-            material: p.material,
-            dimensions: p.dimensions,
-            variants: p.variants,
-          })),
+          catalog: products.map((p) => {
+            const opts = getProductVariantOptions(p);
+            return {
+              id: p.id,
+              title: p.title,
+              category: p.category,
+              price: opts[0]?.price ?? p.price,
+              stock: p.stock,
+              description: p.description,
+              material: p.material,
+              dimensions: p.dimensions,
+              variants: opts.map((o) => o.label),
+              variantOptions: opts,
+            };
+          }),
         }),
       });
       const data = await response.json();
@@ -223,7 +232,7 @@ export function AdvisorView({
                   <div
                     className={`max-w-[85%] px-4 py-3 text-sm leading-relaxed ${
                       msg.role === 'user'
-                        ? 'bg-[#1D4ED8] text-white'
+                        ? 'bg-[#EA580C] text-white'
                         : 'bg-[#F8FAFC] text-[#0F172A] border border-[#E2E8F0]'
                     }`}
                   >
@@ -232,47 +241,139 @@ export function AdvisorView({
 
                   {msg.role === 'assistant' && recommendedProducts.length > 0 && (
                     <div className="mt-4 w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {recommendedProducts.map((prod) => (
-                        <div
-                          key={prod.id}
-                          className="border border-[#E2E8F0] bg-[#FFFFFF] flex flex-col justify-between group"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => onSelectProduct(prod)}
-                            className="text-left cursor-pointer block"
+                      {recommendedProducts.map((prod) => {
+                        const isRizespor = prod.category === 'Rizespor';
+                        const isWomenCraft = isWomenCraftProduct(prod);
+                        const variantOptions = getProductVariantOptions(prod);
+                        const cardKey = `${msg.id}::${prod.id}`;
+                        const activeLabel =
+                          selectedVariantByCard[cardKey] ?? variantOptions[0]?.label ?? 'Standart';
+                        const activeOpt = getVariantOption(prod, activeLabel);
+                        const outOfStock = activeOpt.stock <= 0;
+
+                        return (
+                          <div
+                            key={prod.id}
+                            className={`border flex flex-col justify-between group overflow-hidden ${
+                              isRizespor
+                                ? 'rizespor-card-unified rounded-xl'
+                                : 'border-[#E2E8F0] bg-[#FFFFFF]'
+                            }`}
                           >
-                            <ProductVisual
-                              imageUrl={prod.imageUrl}
-                              svgVariant={prod.svgVariant}
-                              title={prod.title}
-                              category={prod.category}
-                              className="aspect-[4/3] w-full"
-                            />
-                            <div className="p-3">
-                              <p className="text-[11px] text-[#475569]">{prod.category}</p>
-                              <p className="text-sm font-semibold text-[#0F172A] leading-snug mt-0.5 line-clamp-1">
-                                {prod.title}
-                              </p>
-                              <p className="font-mono text-xs tabular-nums text-[#0F172A] mt-1">
-                                {formatTRY(prod.price)}
-                              </p>
-                            </div>
-                          </button>
-                          <div className="px-3 pb-3">
                             <button
                               type="button"
-                              disabled={prod.stock <= 0}
-                              onClick={() =>
-                                onAddToCart(prod, prod.variants[0] || 'Standart', 1)
-                              }
-                              className="btn-outline-accent w-full py-2 text-xs"
+                              onClick={() => onSelectProduct(prod)}
+                              className="text-left cursor-pointer block flex-1 flex flex-col"
                             >
-                              {prod.stock <= 0 ? 'Stokta Yok' : 'Sepete Ekle'}
+                              <div className={isRizespor ? 'p-2.5 pb-1.5' : ''}>
+                                <div
+                                  className={
+                                    isRizespor
+                                      ? 'rizespor-photo-frame keep-light relative rounded-lg overflow-hidden'
+                                      : 'relative'
+                                  }
+                                >
+                                  <ProductVisual
+                                    imageUrl={prod.imageUrl}
+                                    svgVariant={prod.svgVariant}
+                                    title={prod.title}
+                                    category={prod.category}
+                                    className="aspect-[4/3] w-full"
+                                  />
+                                  {isWomenCraft && (
+                                    <WomenCraftBadge
+                                      variant="overlay"
+                                      className="absolute bottom-2 left-2"
+                                    />
+                                  )}
+                                </div>
+                              </div>
+                              <div className={isRizespor ? 'rizespor-panel-jersey px-3 pt-2.5 pb-2 flex-1' : 'p-3 pb-2'}>
+                                <p
+                                  className={`text-[11px] ${
+                                    isRizespor ? 'text-[#86EFAC] font-semibold' : 'text-[#475569]'
+                                  }`}
+                                >
+                                  {prod.category}
+                                </p>
+                                <p
+                                  className={`text-sm font-semibold leading-snug mt-0.5 line-clamp-1 ${
+                                    isRizespor ? 'text-white' : 'text-[#0F172A]'
+                                  }`}
+                                >
+                                  {prod.title}
+                                </p>
+                                <div className="mt-1 flex items-center justify-between gap-2">
+                                  <p
+                                    className={`font-mono text-xs tabular-nums ${
+                                      isRizespor ? 'text-white font-bold' : 'text-[#0F172A] font-semibold'
+                                    }`}
+                                  >
+                                    {formatTRY(activeOpt.price)}
+                                  </p>
+                                  {!outOfStock && (
+                                    <LiveViewersIndicator
+                                      product={prod}
+                                      variant="card"
+                                      tone={isRizespor ? 'rizespor' : 'default'}
+                                    />
+                                  )}
+                                </div>
+                              </div>
                             </button>
+                            <div
+                              className={
+                                isRizespor
+                                  ? 'rizespor-panel-jersey px-3 pb-3 pt-1 space-y-2'
+                                  : 'px-3 pb-3 pt-1 space-y-2'
+                              }
+                            >
+                              {variantOptions.length > 1 && (
+                                <div className="flex flex-wrap gap-1">
+                                  {variantOptions.slice(0, 3).map((opt) => {
+                                    const selected = opt.label === activeOpt.label;
+                                    return (
+                                      <button
+                                        key={opt.label}
+                                        type="button"
+                                        onClick={() =>
+                                          setSelectedVariantByCard((prev) => ({
+                                            ...prev,
+                                            [cardKey]: opt.label,
+                                          }))
+                                        }
+                                        className={`px-1.5 py-0.5 rounded text-[10px] font-medium border transition-colors cursor-pointer ${
+                                          isRizespor
+                                            ? selected
+                                              ? 'border-[#86EFAC] bg-[#00944E]/60 text-white'
+                                              : 'border-white/25 bg-white/10 text-white/80 hover:border-white/55'
+                                            : selected
+                                              ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]'
+                                              : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#94A3B8]'
+                                        }`}
+                                      >
+                                        {opt.label} · {formatTRY(opt.price)}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                              <button
+                                type="button"
+                                disabled={outOfStock}
+                                onClick={() => onAddToCart(prod, activeOpt.label, 1)}
+                                className={
+                                  isRizespor
+                                    ? 'rizespor-btn-jersey w-full py-2 text-xs rounded-lg cursor-pointer disabled:opacity-50'
+                                    : 'btn-outline-accent w-full py-2 text-xs'
+                                }
+                              >
+                                {outOfStock ? 'Stokta Yok' : 'Sepete Ekle'}
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
 
@@ -312,7 +413,7 @@ export function AdvisorView({
 
             {loading && (
               <div className="flex items-center gap-2 text-xs text-[#475569]">
-                <Loader2 className="w-4 h-4 animate-spin text-[#1D4ED8]" />
+                <Loader2 className="w-4 h-4 animate-spin text-[#EA580C]" />
                 <span>Ürün seçkisi taranıyor...</span>
               </div>
             )}
@@ -333,7 +434,7 @@ export function AdvisorView({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Örn: Ailem için mıhlama ve baldan oluşan hediye paketi arıyorum..."
-                className="flex-1 px-4 py-2.5 rounded-xl text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+                className="flex-1 px-4 py-2.5 rounded-xl text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#EA580C] focus:ring-2 focus:ring-[#EA580C]/15"
               />
               <button
                 type="submit"
@@ -400,7 +501,7 @@ export function AdvisorView({
                               key={pid}
                               type="button"
                               onClick={() => onSelectProduct(prod)}
-                              className="text-[11px] underline underline-offset-2 text-[#1D4ED8] hover:text-[#1E40AF] cursor-pointer"
+                              className="text-[11px] underline underline-offset-2 text-[#EA580C] hover:text-[#C2410C] cursor-pointer"
                             >
                               {prod.title}
                             </button>

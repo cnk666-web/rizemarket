@@ -1,10 +1,11 @@
 import type { ActiveView, Product, ProductCategory } from '../types';
 import { FREE_SHIPPING_THRESHOLD, STANDARD_SHIPPING_FEE } from '../data/seedCatalog';
 import { getProductGallery } from './productGallery';
+import { getProductPriceRange, getProductVariantOptions } from './productVariants';
 
-const DEFAULT_TITLE = 'rizemarket.net – Rize Yöresel Ürünler, Bal, Peynir ve Çay';
+const DEFAULT_TITLE = 'Rizeden.net – Rize Yöresel Ürünler, Bal, Peynir ve Çay';
 const DEFAULT_DESCRIPTION =
-  'rizemarket.net ile Rize yaylalarından katkısız Anzer balı, yayık köy tereyağı, kolot peyniri, ilk hasat çay ve hediyelikler soğuk zincirle kapınızda.';
+  'Rizeden.net ile Rize yaylalarından katkısız Anzer balı, yayık köy tereyağı, kolot peyniri, ilk hasat çay ve hediyelikler soğuk zincirle kapınızda.';
 const DEFAULT_IMAGE = '/src/assets/images/hero_rize_terraces_1798097706342.jpg';
 
 const DYNAMIC_JSONLD_ID = 'dynamic-seo-jsonld';
@@ -46,7 +47,7 @@ function setDynamicJsonLd(payload: Record<string, unknown> | null) {
 
 export function buildViewPath(
   view: ActiveView,
-  opts?: { productId?: string | null; category?: 'Tümü' | ProductCategory },
+  opts?: { productId?: string | null; category?: 'Tümü' | ProductCategory; trackingCode?: string | null },
 ): string {
   switch (view) {
     case 'catalog':
@@ -60,9 +61,14 @@ export function buildViewPath(
       return '/danisman';
     case 'about':
       return '/hakkimizda';
+    case 'women-project':
+      return '/kadin-emegi';
     case 'cart':
       return '/sepet';
     case 'orders':
+      if (opts?.trackingCode) {
+        return `/siparisler?kod=${encodeURIComponent(opts.trackingCode)}`;
+      }
       return '/siparisler';
     case 'admin':
       return '/yonetim';
@@ -77,45 +83,44 @@ export function parseInitialRoute(pathname: string, search: string): {
   view: ActiveView;
   productId: string | null;
   category: 'Tümü' | ProductCategory;
+  trackingCode: string | null;
 } {
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
   const params = new URLSearchParams(search);
-  const rawCat = params.get('kategori');
-  const validCats: ProductCategory[] = [
-    'Bal & Kahvaltılık',
-    'Peynir & Tereyağı',
-    'Rize Çayı',
-    'Hediyelik Eşya',
-  ];
+  const rawCat = params.get('kategori')?.trim();
+  const rawCode = params.get('kod')?.trim() || null;
   const category: 'Tümü' | ProductCategory =
-    rawCat && validCats.includes(rawCat as ProductCategory) ? (rawCat as ProductCategory) : 'Tümü';
+    rawCat && rawCat.length >= 2 && rawCat.length <= 60 ? rawCat : 'Tümü';
 
   if (cleanPath.startsWith('/urun/')) {
     const id = decodeURIComponent(cleanPath.slice('/urun/'.length));
-    if (id) return { view: 'product', productId: id, category: 'Tümü' };
+    if (id) return { view: 'product', productId: id, category: 'Tümü', trackingCode: null };
   }
   if (cleanPath === '/urunler') {
-    return { view: 'catalog', productId: null, category };
+    return { view: 'catalog', productId: null, category, trackingCode: null };
   }
   if (cleanPath === '/danisman') {
-    return { view: 'advisor', productId: null, category: 'Tümü' };
+    return { view: 'advisor', productId: null, category: 'Tümü', trackingCode: null };
   }
   if (cleanPath === '/hakkimizda') {
-    return { view: 'about', productId: null, category: 'Tümü' };
+    return { view: 'about', productId: null, category: 'Tümü', trackingCode: null };
+  }
+  if (cleanPath === '/kadin-emegi') {
+    return { view: 'women-project', productId: null, category: 'Tümü', trackingCode: null };
   }
   if (cleanPath === '/sepet') {
-    return { view: 'cart', productId: null, category: 'Tümü' };
+    return { view: 'cart', productId: null, category: 'Tümü', trackingCode: null };
   }
-  if (cleanPath === '/siparisler') {
-    return { view: 'orders', productId: null, category: 'Tümü' };
+  if (cleanPath === '/siparisler' || cleanPath === '/siparis-takip') {
+    return { view: 'orders', productId: null, category: 'Tümü', trackingCode: rawCode };
   }
   if (cleanPath === '/yonetim') {
-    return { view: 'admin', productId: null, category: 'Tümü' };
+    return { view: 'admin', productId: null, category: 'Tümü', trackingCode: null };
   }
   if (cleanPath === '/hesabim') {
-    return { view: 'account', productId: null, category: 'Tümü' };
+    return { view: 'account', productId: null, category: 'Tümü', trackingCode: null };
   }
-  return { view: 'store', productId: null, category: 'Tümü' };
+  return { view: 'store', productId: null, category: 'Tümü', trackingCode: null };
 }
 
 export function applySeoForView(params: {
@@ -125,7 +130,7 @@ export function applySeoForView(params: {
   products: Product[];
 }) {
   const { view, activeProduct, selectedCategory, products } = params;
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://rizemarket.net';
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://rizeden.net';
   const toAbs = (url: string) =>
     url.startsWith('http') ? url : `${origin}${url.startsWith('/') ? '' : '/'}${url}`;
 
@@ -141,11 +146,77 @@ export function applySeoForView(params: {
 
   if (view === 'product' && activeProduct) {
     const gallery = getProductGallery(activeProduct).map((s) => toAbs(s.url));
-    title = `${activeProduct.title} | rizemarket.net`;
+    title = `${activeProduct.title} | Rizeden.net`;
     description = activeProduct.description.slice(0, 158);
     ogType = 'product';
     image = gallery[0] || toAbs(DEFAULT_IMAGE);
-    const shippingFee = activeProduct.price >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE;
+    const variantOptions = getProductVariantOptions(activeProduct);
+    const priceRange = getProductPriceRange(activeProduct);
+    const shippingFee = priceRange.min >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE;
+    const anyVariantInStock = variantOptions.some((o) => o.stock > 0);
+    const baseShippingDetails = {
+      '@type': 'OfferShippingDetails',
+      shippingRate: {
+        '@type': 'MonetaryAmount',
+        value: shippingFee,
+        currency: 'TRY',
+      },
+      shippingDestination: {
+        '@type': 'DefinedRegion',
+        addressCountry: 'TR',
+      },
+    };
+    const offersSchema = priceRange.hasRange
+      ? {
+          '@type': 'AggregateOffer',
+          url: canonical,
+          priceCurrency: 'TRY',
+          lowPrice: priceRange.min,
+          highPrice: priceRange.max,
+          offerCount: variantOptions.length,
+          availability: anyVariantInStock
+            ? 'https://schema.org/InStock'
+            : 'https://schema.org/OutOfStock',
+          offers: variantOptions.map((opt) => ({
+            '@type': 'Offer',
+            name: `${activeProduct.title} – ${opt.label}`,
+            url: canonical,
+            priceCurrency: 'TRY',
+            price: opt.price,
+            availability:
+              opt.stock > 0
+                ? 'https://schema.org/InStock'
+                : 'https://schema.org/OutOfStock',
+            itemCondition: 'https://schema.org/NewCondition',
+            seller: {
+              '@type': 'Organization',
+              name: 'Rizeden.net',
+            },
+            shippingDetails: {
+              ...baseShippingDetails,
+              shippingRate: {
+                '@type': 'MonetaryAmount',
+                value: opt.price >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE,
+                currency: 'TRY',
+              },
+            },
+          })),
+        }
+      : {
+          '@type': 'Offer',
+          url: canonical,
+          priceCurrency: 'TRY',
+          price: priceRange.min,
+          availability: anyVariantInStock
+            ? 'https://schema.org/InStock'
+            : 'https://schema.org/OutOfStock',
+          itemCondition: 'https://schema.org/NewCondition',
+          seller: {
+            '@type': 'Organization',
+            name: 'Rizeden.net',
+          },
+          shippingDetails: baseShippingDetails,
+        };
 
     jsonLd = {
       '@context': 'https://schema.org',
@@ -160,35 +231,9 @@ export function applySeoForView(params: {
           image: gallery,
           brand: {
             '@type': 'Brand',
-            name: 'rizemarket.net',
+            name: 'Rizeden.net',
           },
-          offers: {
-            '@type': 'Offer',
-            url: canonical,
-            priceCurrency: 'TRY',
-            price: activeProduct.price,
-            availability:
-              activeProduct.stock > 0
-                ? 'https://schema.org/InStock'
-                : 'https://schema.org/OutOfStock',
-            itemCondition: 'https://schema.org/NewCondition',
-            seller: {
-              '@type': 'Organization',
-              name: 'rizemarket.net',
-            },
-            shippingDetails: {
-              '@type': 'OfferShippingDetails',
-              shippingRate: {
-                '@type': 'MonetaryAmount',
-                value: shippingFee,
-                currency: 'TRY',
-              },
-              shippingDestination: {
-                '@type': 'DefinedRegion',
-                addressCountry: 'TR',
-              },
-            },
-          },
+          offers: offersSchema,
         },
         {
           '@type': 'BreadcrumbList',
@@ -207,11 +252,11 @@ export function applySeoForView(params: {
     };
   } else if (view === 'catalog') {
     const label = selectedCategory === 'Tümü' ? 'Tüm Rize Yöresel Ürünleri' : selectedCategory;
-    title = `${label} | rizemarket.net`;
+    title = `${label} | Rizeden.net`;
     description =
       selectedCategory === 'Tümü'
-        ? 'Rize yaylalarından 30’dan fazla hakiki yöresel ürünü kategori, fiyat ve kargo avantajına göre filtreleyin ve güvenle sipariş verin.'
-        : `${selectedCategory} kategorisindeki doğal ve katkısız Rize ürünlerini karşılaştırın, ₺1.500+ ücretsiz kargo avantajıyla sipariş verin.`;
+        ? 'Rize yaylalarından 50’den fazla hakiki yöresel ürünü, taze meyveleri ve Rizespor aksesuarlarını kategori, fiyat ve kargo avantajına göre filtreleyin.'
+        : `${selectedCategory} kategorisindeki doğal ve özgün Rize ürünlerini karşılaştırın, ₺1.500+ ücretsiz kargo avantajıyla sipariş verin.`;
 
     const listed = products
       .filter((p) => p.active && (selectedCategory === 'Tümü' || p.category === selectedCategory))
@@ -249,24 +294,77 @@ export function applySeoForView(params: {
       ],
     };
   } else if (view === 'advisor') {
-    title = 'Alışveriş ve Hediye Sepeti Danışmanı | rizemarket.net';
+    title = 'Alışveriş ve Hediye Sepeti Danışmanı | Rizeden.net';
     description =
       'Kahvaltı sofrası, mıhlama veya bütçenize uygun Rize yöresel ürünlerini ve hediye sepetlerini akıllı danışmanımızla saniyeler içinde seçin.';
   } else if (view === 'about') {
-    title = 'Hikâyemiz ve Yöresel Güvence | rizemarket.net';
+    title = 'Hakkımızda – Hikâyemiz ve Yöresel Güvence | Rizeden.net';
     description =
       'Rize yaylalarından doğrudan sofranıza soğuk zincir güvencesi, %100 doğal üretim ilkelerimiz ve yerel üretici iş birliklerimiz.';
+    jsonLd = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'AboutPage',
+          name: 'Hakkımızda – Rizeden.net Hikâyemiz',
+          description,
+          url: canonical,
+          primaryImageOfPage: image,
+          isPartOf: {
+            '@type': 'WebSite',
+            name: 'Rizeden.net',
+            url: `${origin}/`,
+          },
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: `${origin}/` },
+            { '@type': 'ListItem', position: 2, name: 'Hakkımızda', item: canonical },
+          ],
+        },
+      ],
+    };
+  } else if (view === 'women-project') {
+    title = 'Kadın Emeği Destek Projesi – Girişimci Kadınların Yöresel Ürünleri | Rizeden.net';
+    description =
+      'Rize’deki girişimci kadınların ve kadın kooperatiflerinin el emeği yöresel ürünlerini doğrudan satın alıyor, soğuk zincirle tüm Türkiye’ye ulaştırıyoruz.';
+    image = toAbs('/src/assets/images/women_project_hero_1798229213709.jpg');
+    jsonLd = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'WebPage',
+          name: 'Kadın Emeği Destek Projesi',
+          description,
+          url: canonical,
+          primaryImageOfPage: image,
+          isPartOf: {
+            '@type': 'WebSite',
+            name: 'Rizeden.net',
+            url: `${origin}/`,
+          },
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: `${origin}/` },
+            { '@type': 'ListItem', position: 2, name: 'Kadın Emeği', item: canonical },
+          ],
+        },
+      ],
+    };
   } else if (view === 'cart') {
-    title = 'Sepetim | rizemarket.net';
+    title = 'Sepetim | Rizeden.net';
     canonical = `${origin}/sepet`;
   } else if (view === 'orders') {
-    title = 'Siparişlerim | rizemarket.net';
+    title = 'Siparişlerim | Rizeden.net';
     canonical = `${origin}/siparisler`;
   } else if (view === 'account') {
-    title = 'Hesabım | rizemarket.net';
+    title = 'Hesabım | Rizeden.net';
     canonical = `${origin}/hesabim`;
   } else if (view === 'admin') {
-    title = 'Mağaza Yönetimi | rizemarket.net';
+    title = 'Mağaza Yönetimi | Rizeden.net';
     canonical = `${origin}/yonetim`;
   }
 

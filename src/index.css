@@ -10,8 +10,8 @@
   --color-border-hairline: #E2E8F0;
   --color-ink: #0F172A;
   --color-ink-muted: #475569;
-  --color-accent: #1D4ED8;
-  --color-accent-hover: #1E40AF;
+  --color-accent: #EA580C;
+  --color-accent-hover: #C2410C;
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -29,26 +29,26 @@
   }
 
   html.dark {
-    --color-canvas: #0B1120;
-    --color-surface: #111A2E;
-    --color-stone-subtle: #182338;
-    --color-border-hairline: #24324A;
-    --color-ink: #F1F5F9;
-    --color-ink-muted: #94A3B8;
-    --color-accent: #60A5FA;
-    --color-accent-hover: #3B82F6;
-    background-color: #0B1120;
-    color: #F1F5F9;
+    --color-canvas: #121212;
+    --color-surface: #1C1C1C;
+    --color-stone-subtle: #262626;
+    --color-border-hairline: #2E2E2E;
+    --color-ink: #F5F5F5;
+    --color-ink-muted: #A3A3A3;
+    --color-accent: #FB923C;
+    --color-accent-hover: #F97316;
+    background-color: #121212;
+    color: #F5F5F5;
   }
 
   html.dark body {
-    background-color: #0B1120;
-    color: #F1F5F9;
+    background-color: #121212;
+    color: #F5F5F5;
   }
 
   html.dark option {
-    background-color: #111A2E;
-    color: #F1F5F9;
+    background-color: #1C1C1C;
+    color: #F5F5F5;
   }
 
   h1, h2, h3 {
@@ -65,14 +65,14 @@
 @layer components {
   .btn-primary {
     border-radius: 0.75rem;
-    background: linear-gradient(180deg, #2563EB 0%, #1D4ED8 100%);
+    background: linear-gradient(180deg, #F97316 0%, #EA580C 100%);
     color: #FFFFFF;
     font-weight: 500;
-    border: 1px solid rgba(29, 78, 216, 0.9);
+    border: 1px solid rgba(234, 88, 12, 0.92);
     box-shadow:
       0 1px 2px rgba(15, 23, 42, 0.12),
-      0 4px 12px -3px rgba(29, 78, 216, 0.34),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      0 4px 12px -3px rgba(234, 88, 12, 0.36),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24);
     transition:
       transform 140ms cubic-bezier(0.2, 0, 0, 1),
       box-shadow 180ms cubic-bezier(0.2, 0, 0, 1),
@@ -81,11 +81,11 @@
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: linear-gradient(180deg, #3B82F6 0%, #1D4ED8 100%);
+    background: linear-gradient(180deg, #FB923C 0%, #EA580C 100%);
     box-shadow:
       0 2px 4px rgba(15, 23, 42, 0.14),
-      0 8px 18px -4px rgba(29, 78, 216, 0.42),
-      inset 0 1px 0 rgba(255, 255, 255, 0.26);
+      0 8px 18px -4px rgba(234, 88, 12, 0.44),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
     transform: translateY(-1px);
   }
 
@@ -105,21 +105,21 @@
   }
 
   html.dark .btn-primary:disabled {
-    background: #1E293B;
-    border-color: #24324A;
-    color: #64748B;
+    background: #262626;
+    border-color: #333333;
+    color: #737373;
   }
 
   .btn-dark {
     border-radius: 9999px;
-    background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
+    background: linear-gradient(180deg, #F97316 0%, #EA580C 100%);
     color: #FFFFFF;
     font-weight: 500;
-    border: 1px solid #0F172A;
+    border: 1px solid #EA580C;
     box-shadow:
-      0 1px 2px rgba(15, 23, 42, 0.18),
-      0 6px 14px -4px rgba(15, 23, 42, 0.35),
-      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      0 1px 2px rgba(15, 23, 42, 0.14),
+      0 6px 14px -4px rgba(234, 88, 12, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24);
     transition:
       transform 140ms cubic-bezier(0.2, 0, 0, 1),
       box-shadow 180ms cubic-bezier(0.2, 0, 0, 1),
@@ -128,11 +128,11 @@
   }
 
   .btn-dark:hover:not(:disabled) {
-    background: linear-gradient(180deg, #334155 0%, #0F172A 100%);
+    background: linear-gradient(180deg, #FB923C 0%, #EA580C 100%);
     box-shadow:
-      0 2px 6px rgba(15, 23, 42, 0.2),
-      0 10px 20px -5px rgba(15, 23, 42, 0.42),
-      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      0 2px 6px rgba(15, 23, 42, 0.18),
+      0 10px 20px -5px rgba(234, 88, 12, 0.46),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
     transform: translateY(-1px);
   }
 
@@ -141,15 +141,15 @@
   }
 
   html.dark .btn-dark {
-    background: linear-gradient(180deg, #2563EB 0%, #1D4ED8 100%);
-    border-color: #3B82F6;
+    background: linear-gradient(180deg, #F97316 0%, #EA580C 100%);
+    border-color: #FB923C;
     box-shadow:
-      0 2px 10px -2px rgba(37, 99, 235, 0.45),
+      0 2px 10px -2px rgba(249, 115, 22, 0.4),
       inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
 
   html.dark .btn-dark:hover:not(:disabled) {
-    background: linear-gradient(180deg, #3B82F6 0%, #1D4ED8 100%);
+    background: linear-gradient(180deg, #FB923C 0%, #EA580C 100%);
   }
 
   .btn-secondary {
@@ -168,9 +168,10 @@
   }
 
   .btn-secondary:hover:not(:disabled) {
-    background: #F8FAFC;
-    border-color: #94A3B8;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.07);
+    background: #FFF7ED;
+    border-color: #FDBA74;
+    color: #C2410C;
+    box-shadow: 0 2px 6px rgba(234, 88, 12, 0.08);
     transform: translateY(-0.5px);
   }
 
@@ -179,24 +180,25 @@
   }
 
   html.dark .btn-secondary {
-    background: #182338;
-    color: #F1F5F9;
-    border-color: #334561;
-    box-shadow: 0 1px 2px rgba(2, 6, 23, 0.35);
+    background: #242424;
+    color: #F5F5F5;
+    border-color: #3A3A3A;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   }
 
   html.dark .btn-secondary:hover:not(:disabled) {
-    background: #21304B;
-    border-color: #475E82;
+    background: #2E2E2E;
+    border-color: rgba(251, 146, 60, 0.45);
+    color: #FDBA74;
   }
 
   .btn-outline-accent {
     border-radius: 0.75rem;
-    background: #EFF6FF;
-    color: #1D4ED8;
+    background: #FFF7ED;
+    color: #EA580C;
     font-weight: 600;
-    border: 1px solid #BFDBFE;
-    box-shadow: 0 1px 2px rgba(29, 78, 216, 0.06);
+    border: 1px solid #FED7AA;
+    box-shadow: 0 1px 2px rgba(234, 88, 12, 0.06);
     transition:
       transform 140ms cubic-bezier(0.2, 0, 0, 1),
       background-color 160ms ease,
@@ -207,10 +209,10 @@
   }
 
   .btn-outline-accent:hover:not(:disabled) {
-    background: linear-gradient(180deg, #2563EB 0%, #1D4ED8 100%);
-    border-color: #1D4ED8;
+    background: linear-gradient(180deg, #F97316 0%, #EA580C 100%);
+    border-color: #EA580C;
     color: #FFFFFF;
-    box-shadow: 0 4px 12px -2px rgba(29, 78, 216, 0.34);
+    box-shadow: 0 4px 12px -2px rgba(234, 88, 12, 0.36);
     transform: translateY(-1px);
   }
 
@@ -227,99 +229,892 @@
   }
 
   html.dark .btn-outline-accent {
-    background: rgba(37, 99, 235, 0.16);
-    color: #93C5FD;
-    border-color: rgba(96, 165, 250, 0.35);
+    background: rgba(249, 115, 22, 0.14);
+    color: #FDBA74;
+    border-color: rgba(251, 146, 60, 0.32);
     box-shadow: none;
   }
 
   html.dark .btn-outline-accent:hover:not(:disabled) {
-    background: linear-gradient(180deg, #2563EB 0%, #1D4ED8 100%);
-    border-color: #3B82F6;
+    background: linear-gradient(180deg, #F97316 0%, #EA580C 100%);
+    border-color: #FB923C;
     color: #FFFFFF;
   }
 
   html.dark .btn-outline-accent:disabled {
-    background: #182338;
-    border-color: #24324A;
-    color: #64748B;
+    background: #242424;
+    border-color: #333333;
+    color: #737373;
+  }
+
+  /* Rizespor çubuklu forma — dokuma yeşil-mavi forma üst/yan yüzeyi ve net bilgi paneli */
+  .rizespor-card-shell {
+    position: relative;
+    overflow: hidden;
+    background-color: #FFFFFF;
+    border-color: rgba(0, 107, 56, 0.28);
+    box-shadow:
+      0 1px 2px rgba(0, 42, 92, 0.06),
+      0 4px 14px -8px rgba(0, 75, 155, 0.16);
+    transition:
+      border-color 180ms ease,
+      box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .rizespor-card-shell:hover {
+    border-color: rgba(0, 75, 155, 0.58);
+    box-shadow:
+      0 14px 28px -12px rgba(0, 75, 155, 0.28),
+      0 6px 14px -8px rgba(0, 112, 60, 0.24);
+  }
+
+  html.dark .rizespor-card-shell {
+    background-color: #161B20;
+    border-color: rgba(52, 211, 153, 0.28);
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.45),
+      0 8px 18px -12px rgba(0, 75, 155, 0.4);
+  }
+
+  html.dark .rizespor-card-shell:hover {
+    border-color: rgba(96, 165, 250, 0.62);
+    box-shadow:
+      0 14px 28px -12px rgba(0, 114, 224, 0.4),
+      0 6px 14px -8px rgba(0, 154, 78, 0.32);
+  }
+
+  .rizespor-jersey-stage {
+    position: relative;
+    background-color: #005C32;
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.14) 0%,
+        rgba(255, 255, 255, 0) 48%,
+        rgba(0, 22, 42, 0.24) 100%
+      ),
+      repeating-linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.045) 0px,
+        rgba(255, 255, 255, 0.045) 1.5px,
+        transparent 1.5px,
+        transparent 5px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        #00703C 0px,
+        #00703C 27px,
+        rgba(255, 255, 255, 0.14) 27px,
+        rgba(255, 255, 255, 0.14) 28px,
+        #004B9B 28px,
+        #004B9B 55px,
+        rgba(255, 255, 255, 0.14) 55px,
+        rgba(255, 255, 255, 0.14) 56px
+      );
+    background-position: center top;
+  }
+
+  .rizespor-jersey-stage::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 3px;
+    background-image: linear-gradient(
+      90deg,
+      #008547 0%,
+      #008547 46%,
+      #FFFFFF 46%,
+      #FFFFFF 54%,
+      #0062CC 54%,
+      #0062CC 100%
+    );
+    opacity: 0.92;
+    pointer-events: none;
+  }
+
+  .rizespor-jersey-stage-row {
+    position: relative;
+    background-color: #005C32;
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.14) 0%,
+        rgba(255, 255, 255, 0) 50%,
+        rgba(0, 22, 42, 0.24) 100%
+      ),
+      repeating-linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.045) 0px,
+        rgba(255, 255, 255, 0.045) 1.5px,
+        transparent 1.5px,
+        transparent 5px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        #00703C 0px,
+        #00703C 21px,
+        rgba(255, 255, 255, 0.14) 21px,
+        rgba(255, 255, 255, 0.14) 22px,
+        #004B9B 22px,
+        #004B9B 43px,
+        rgba(255, 255, 255, 0.14) 43px,
+        rgba(255, 255, 255, 0.14) 44px
+      );
+    background-position: center top;
+  }
+
+  .rizespor-jersey-stage-row::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 3px;
+    background-image: linear-gradient(
+      90deg,
+      #008547 0%,
+      #008547 46%,
+      #FFFFFF 46%,
+      #FFFFFF 54%,
+      #0062CC 54%,
+      #0062CC 100%
+    );
+    opacity: 0.92;
+    pointer-events: none;
+  }
+
+  @media (min-width: 640px) {
+    .rizespor-jersey-stage-row::after {
+      inset: 0 0 0 auto;
+      width: 3px;
+      height: auto;
+      background-image: linear-gradient(
+        180deg,
+        #008547 0%,
+        #008547 46%,
+        #FFFFFF 46%,
+        #FFFFFF 54%,
+        #0062CC 54%,
+        #0062CC 100%
+      );
+    }
+  }
+
+  html.dark .rizespor-jersey-stage,
+  html.dark .rizespor-jersey-stage-row {
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.08) 0%,
+        rgba(0, 0, 0, 0) 48%,
+        rgba(0, 12, 24, 0.36) 100%
+      ),
+      repeating-linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.04) 0px,
+        rgba(255, 255, 255, 0.04) 1.5px,
+        transparent 1.5px,
+        transparent 5px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        #005B30 0px,
+        #005B30 27px,
+        rgba(255, 255, 255, 0.1) 27px,
+        rgba(255, 255, 255, 0.1) 28px,
+        #003D80 28px,
+        #003D80 55px,
+        rgba(255, 255, 255, 0.1) 55px,
+        rgba(255, 255, 255, 0.1) 56px
+      );
+    background-position: center top;
+  }
+
+  .rizespor-photo-frame {
+    box-shadow:
+      0 0 0 1.5px rgba(255, 255, 255, 0.92),
+      0 8px 18px -8px rgba(0, 20, 42, 0.52);
+  }
+
+  html.dark .rizespor-photo-frame {
+    box-shadow:
+      0 0 0 1.5px rgba(255, 255, 255, 0.78),
+      0 10px 20px -8px rgba(0, 0, 0, 0.65);
+  }
+
+  .rizespor-badge {
+    background: linear-gradient(180deg, rgba(0, 46, 26, 0.9) 0%, rgba(0, 38, 78, 0.9) 100%);
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 2px 6px rgba(0, 18, 36, 0.32);
+  }
+
+  .rizespor-heart-btn {
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.98);
+    box-shadow: 0 2px 8px rgba(0, 20, 42, 0.24);
+  }
+
+  html.dark .rizespor-heart-btn {
+    background: rgba(22, 27, 32, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
+
+  .rizespor-btn-outline {
+    border-radius: 0.75rem;
+    background: #FFFFFF;
+    color: #006635;
+    font-weight: 600;
+    border: 1px solid rgba(0, 112, 60, 0.42);
+    box-shadow: 0 1px 2px rgba(0, 42, 92, 0.05);
+    transition:
+      transform 140ms cubic-bezier(0.2, 0, 0, 1),
+      background 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      box-shadow 180ms ease;
+    cursor: pointer;
+  }
+
+  .rizespor-btn-outline:hover:not(:disabled) {
+    background: linear-gradient(135deg, #00703C 0%, #005C4F 50%, #004B9B 100%);
+    border-color: #004B9B;
+    color: #FFFFFF;
+    box-shadow:
+      0 2px 4px rgba(0, 28, 56, 0.14),
+      0 6px 14px -4px rgba(0, 75, 155, 0.4);
+    transform: translateY(-1px);
+  }
+
+  .rizespor-btn-outline:active:not(:disabled) {
+    transform: translateY(0) scale(0.985);
+  }
+
+  .rizespor-btn-outline:disabled {
+    background: #F1F5F9;
+    border-color: #E2E8F0;
+    color: #94A3B8;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  html.dark .rizespor-btn-outline {
+    background: #1C252B;
+    color: #6EE7B7;
+    border-color: rgba(52, 211, 153, 0.38);
+    box-shadow: none;
+  }
+
+  html.dark .rizespor-btn-outline:hover:not(:disabled) {
+    background: linear-gradient(135deg, #007A41 0%, #005F54 50%, #0052A8 100%);
+    border-color: #60A5FA;
+    color: #FFFFFF;
+  }
+
+  html.dark .rizespor-btn-outline:disabled {
+    background: #242424;
+    border-color: #333333;
+    color: #737373;
+  }
+
+  .rizespor-btn-primary {
+    border-radius: 0.75rem;
+    background: linear-gradient(180deg, #007E43 0%, #006635 100%);
+    color: #FFFFFF;
+    font-weight: 600;
+    border: 1px solid #005A2F;
+    box-shadow:
+      0 1px 2px rgba(0, 28, 16, 0.18),
+      0 4px 12px -3px rgba(0, 102, 53, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    transition:
+      transform 140ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 180ms ease,
+      background 180ms ease;
+    cursor: pointer;
+  }
+
+  .rizespor-btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #005CB8 0%, #00438A 100%);
+    border-color: #003A78;
+    box-shadow:
+      0 2px 4px rgba(0, 24, 56, 0.18),
+      0 8px 18px -4px rgba(0, 75, 155, 0.44),
+      inset 0 1px 0 rgba(255, 255, 255, 0.26);
+    transform: translateY(-1px);
+  }
+
+  .rizespor-btn-primary:active:not(:disabled) {
+    transform: translateY(0) scale(0.985);
+  }
+
+  /* Unified full-card Çaykur Rizespor çubuklu jersey continuity (photo stage + reading panel) */
+  .rizespor-card-unified {
+    position: relative;
+    overflow: hidden;
+    background-color: #005C32;
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.12) 0%,
+        rgba(255, 255, 255, 0) 34%,
+        rgba(0, 18, 36, 0.22) 100%
+      ),
+      repeating-linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.042) 0px,
+        rgba(255, 255, 255, 0.042) 1.5px,
+        transparent 1.5px,
+        transparent 5px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        #00703C 0px,
+        #00703C 27px,
+        rgba(255, 255, 255, 0.14) 27px,
+        rgba(255, 255, 255, 0.14) 28px,
+        #004B9B 28px,
+        #004B9B 55px,
+        rgba(255, 255, 255, 0.14) 55px,
+        rgba(255, 255, 255, 0.14) 56px
+      );
+    background-position: center top;
+    border-color: rgba(0, 92, 50, 0.65);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 2px 6px rgba(0, 32, 68, 0.12),
+      0 10px 22px -12px rgba(0, 75, 155, 0.34);
+    transition:
+      border-color 180ms ease,
+      box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .rizespor-card-unified:hover {
+    border-color: rgba(134, 239, 172, 0.65);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.3),
+      0 14px 28px -12px rgba(0, 75, 155, 0.46),
+      0 6px 14px -8px rgba(0, 112, 60, 0.38);
+  }
+
+  html.dark .rizespor-card-unified {
+    background-color: #004726;
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.08) 0%,
+        rgba(0, 0, 0, 0) 34%,
+        rgba(0, 10, 22, 0.34) 100%
+      ),
+      repeating-linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.036) 0px,
+        rgba(255, 255, 255, 0.036) 1.5px,
+        transparent 1.5px,
+        transparent 5px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        #005B30 0px,
+        #005B30 27px,
+        rgba(255, 255, 255, 0.1) 27px,
+        rgba(255, 255, 255, 0.1) 28px,
+        #003D80 28px,
+        #003D80 55px,
+        rgba(255, 255, 255, 0.1) 55px,
+        rgba(255, 255, 255, 0.1) 56px
+      );
+    border-color: rgba(52, 211, 153, 0.36);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 4px 12px rgba(0, 0, 0, 0.45),
+      0 10px 24px -12px rgba(0, 75, 155, 0.48);
+  }
+
+  html.dark .rizespor-card-unified:hover {
+    border-color: rgba(96, 165, 250, 0.68);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 14px 30px -12px rgba(0, 114, 224, 0.48),
+      0 6px 14px -8px rgba(0, 154, 78, 0.36);
+  }
+
+  .rizespor-panel-jersey {
+    position: relative;
+    background-image: linear-gradient(
+      180deg,
+      rgba(0, 24, 18, 0.18) 0%,
+      rgba(0, 20, 38, 0.46) 58%,
+      rgba(0, 14, 30, 0.64) 100%
+    );
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
+  .rizespor-panel-jersey::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 3px;
+    background-image: linear-gradient(
+      90deg,
+      #009952 0%,
+      #009952 46%,
+      rgba(255, 255, 255, 0.92) 46%,
+      rgba(255, 255, 255, 0.92) 54%,
+      #006FE6 54%,
+      #006FE6 100%
+    );
+    opacity: 0.95;
+    pointer-events: none;
+  }
+
+  .rizespor-btn-jersey {
+    border-radius: 0.75rem;
+    background: rgba(255, 255, 255, 0.96);
+    color: #00592E;
+    font-weight: 600;
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow:
+      0 2px 6px rgba(0, 18, 36, 0.24),
+      inset 0 1px 0 rgba(255, 255, 255, 1);
+    transition:
+      transform 140ms cubic-bezier(0.2, 0, 0, 1),
+      background 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      box-shadow 180ms ease;
+    cursor: pointer;
+  }
+
+  .rizespor-btn-jersey:hover:not(:disabled) {
+    background: linear-gradient(135deg, #008245 0%, #00665A 50%, #0058B8 100%);
+    border-color: rgba(255, 255, 255, 0.6);
+    color: #FFFFFF;
+    box-shadow:
+      0 4px 14px -2px rgba(0, 18, 36, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.26);
+    transform: translateY(-1px);
+  }
+
+  .rizespor-btn-jersey:active:not(:disabled) {
+    transform: translateY(0) scale(0.985);
+  }
+
+  .rizespor-btn-jersey:disabled {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: rgba(255, 255, 255, 0.68);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  .rizespor-btn-jersey-active {
+    border-radius: 0.75rem;
+    background: linear-gradient(180deg, #00944E 0%, #00703B 100%);
+    color: #FFFFFF;
+    font-weight: 600;
+    border: 1px solid rgba(134, 239, 172, 0.55);
+    box-shadow:
+      0 2px 8px rgba(0, 18, 36, 0.3),
+      inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transition:
+      transform 140ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 180ms ease,
+      background 180ms ease,
+      border-color 180ms ease;
+    cursor: pointer;
+  }
+
+  .rizespor-btn-jersey-active:hover:not(:disabled) {
+    background: linear-gradient(180deg, #0066CC 0%, #004A99 100%);
+    border-color: rgba(191, 219, 254, 0.65);
+    box-shadow:
+      0 4px 14px -2px rgba(0, 24, 56, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    transform: translateY(-1px);
+  }
+
+  .rizespor-btn-jersey-active:active:not(:disabled) {
+    transform: translateY(0) scale(0.985);
+  }
+
+  .rizespor-panel-jersey-row {
+    position: relative;
+    background-image: linear-gradient(
+      90deg,
+      rgba(0, 24, 18, 0.34) 0%,
+      rgba(0, 20, 38, 0.54) 55%,
+      rgba(0, 14, 30, 0.68) 100%
+    );
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
+  @media (min-width: 640px) {
+    .rizespor-panel-jersey-row {
+      border-top: 0;
+      border-left: 1px solid rgba(255, 255, 255, 0.16);
+    }
+  }
+
+  .rizespor-panel-jersey-row::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 3px;
+    background-image: linear-gradient(
+      90deg,
+      #009952 0%,
+      #009952 46%,
+      rgba(255, 255, 255, 0.92) 46%,
+      rgba(255, 255, 255, 0.92) 54%,
+      #006FE6 54%,
+      #006FE6 100%
+    );
+    opacity: 0.95;
+    pointer-events: none;
+  }
+
+  .rizespor-btn-jersey-ghost {
+    border-radius: 0.75rem;
+    background: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+    font-weight: 600;
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    backdrop-filter: blur(4px);
+    transition:
+      transform 140ms cubic-bezier(0.2, 0, 0, 1),
+      background 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      box-shadow 180ms ease;
+    cursor: pointer;
+  }
+
+  .rizespor-btn-jersey-ghost:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(134, 239, 172, 0.72);
+    color: #FFFFFF;
+    box-shadow: 0 4px 14px -4px rgba(0, 18, 36, 0.36);
+    transform: translateY(-1px);
+  }
+
+  .rizespor-btn-jersey-ghost:active:not(:disabled) {
+    transform: translateY(0) scale(0.985);
+  }
+
+  .rizespor-btn-jersey-ghost:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Full-scale Çaykur Rizespor çubuklu jersey surface for detail showcase, headers & nav bar */
+  .rizespor-jersey-surface {
+    position: relative;
+    overflow: hidden;
+    background-color: #005C32;
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.1) 0%,
+        rgba(255, 255, 255, 0) 32%,
+        rgba(0, 16, 34, 0.28) 100%
+      ),
+      repeating-linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.04) 0px,
+        rgba(255, 255, 255, 0.04) 1.5px,
+        transparent 1.5px,
+        transparent 5px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        #00703C 0px,
+        #00703C 35px,
+        rgba(255, 255, 255, 0.14) 35px,
+        rgba(255, 255, 255, 0.14) 36px,
+        #004B9B 36px,
+        #004B9B 71px,
+        rgba(255, 255, 255, 0.14) 71px,
+        rgba(255, 255, 255, 0.14) 72px
+      );
+    background-position: center top;
+    border-color: rgba(0, 92, 50, 0.72);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 10px 28px -14px rgba(0, 56, 112, 0.36);
+  }
+
+  .rizespor-jersey-surface::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 3px;
+    background-image: linear-gradient(
+      90deg,
+      #009952 0%,
+      #009952 46%,
+      rgba(255, 255, 255, 0.92) 46%,
+      rgba(255, 255, 255, 0.92) 54%,
+      #006FE6 54%,
+      #006FE6 100%
+    );
+    opacity: 0.95;
+    pointer-events: none;
+  }
+
+  html.dark .rizespor-jersey-surface {
+    background-color: #004726;
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.07) 0%,
+        rgba(0, 0, 0, 0) 32%,
+        rgba(0, 10, 22, 0.42) 100%
+      ),
+      repeating-linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.035) 0px,
+        rgba(255, 255, 255, 0.035) 1.5px,
+        transparent 1.5px,
+        transparent 5px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        #005B30 0px,
+        #005B30 35px,
+        rgba(255, 255, 255, 0.1) 35px,
+        rgba(255, 255, 255, 0.1) 36px,
+        #003D80 36px,
+        #003D80 71px,
+        rgba(255, 255, 255, 0.1) 71px,
+        rgba(255, 255, 255, 0.1) 72px
+      );
+    border-color: rgba(52, 211, 153, 0.36);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 12px 30px -14px rgba(0, 0, 0, 0.6);
+  }
+
+  .rizespor-jersey-veil {
+    background-image: linear-gradient(
+      180deg,
+      rgba(0, 22, 18, 0.36) 0%,
+      rgba(0, 20, 38, 0.56) 56%,
+      rgba(0, 14, 30, 0.72) 100%
+    );
+  }
+
+  .rizespor-detail-glass {
+    background: linear-gradient(
+      180deg,
+      rgba(0, 24, 20, 0.52) 0%,
+      rgba(0, 20, 42, 0.66) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(6px);
+  }
+
+  /* Page-level Rizespor theme wrapper — active ONLY when viewing Rizespor products */
+  .rizespor-page-theme {
+    background-color: #EEF5F2;
+  }
+
+  html.dark .rizespor-page-theme {
+    background-color: #0E1418;
+  }
+
+  .rizespor-page-theme .btn-primary,
+  .rizespor-page-theme .btn-dark {
+    background: linear-gradient(135deg, #007E43 0%, #00664F 52%, #004B9B 100%);
+    border-color: #005A34;
+    box-shadow:
+      0 1px 2px rgba(0, 24, 42, 0.16),
+      0 6px 14px -4px rgba(0, 75, 155, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+
+  .rizespor-page-theme .btn-primary:hover:not(:disabled),
+  .rizespor-page-theme .btn-dark:hover:not(:disabled) {
+    background: linear-gradient(135deg, #008F4C 0%, #006B63 52%, #005CB8 100%);
+    border-color: #004B9B;
+    box-shadow:
+      0 2px 6px rgba(0, 24, 56, 0.2),
+      0 10px 20px -5px rgba(0, 75, 155, 0.48),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  }
+
+  .rizespor-page-theme .btn-outline-accent {
+    background: #ECFDF5;
+    color: #006635;
+    border-color: rgba(0, 112, 60, 0.34);
+    box-shadow: 0 1px 2px rgba(0, 42, 92, 0.06);
+  }
+
+  .rizespor-page-theme .btn-outline-accent:hover:not(:disabled) {
+    background: linear-gradient(135deg, #00703C 0%, #005C4F 50%, #004B9B 100%);
+    border-color: #004B9B;
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px -2px rgba(0, 75, 155, 0.36);
+  }
+
+  html.dark .rizespor-page-theme .btn-outline-accent {
+    background: rgba(0, 112, 60, 0.18);
+    color: #86EFAC;
+    border-color: rgba(52, 211, 153, 0.36);
+  }
+
+  html.dark .rizespor-page-theme .btn-outline-accent:hover:not(:disabled) {
+    background: linear-gradient(135deg, #007E43 0%, #005F54 50%, #0052A8 100%);
+    border-color: #60A5FA;
+    color: #FFFFFF;
+  }
+
+  .rizespor-page-theme .btn-secondary:hover:not(:disabled) {
+    background: #ECFDF5;
+    border-color: rgba(0, 112, 60, 0.45);
+    color: #006635;
+    box-shadow: 0 2px 6px rgba(0, 112, 60, 0.1);
+  }
+
+  html.dark .rizespor-page-theme .btn-secondary:hover:not(:disabled) {
+    background: #1B2926;
+    border-color: rgba(52, 211, 153, 0.45);
+    color: #86EFAC;
   }
 }
 
-/* Comprehensive dark-mode token remapping for crisp contrast across all views */
+/* Neutral achromatic gray dark-mode token remapping for crisp contrast across all views */
 html.dark .bg-\[\#F8FAFC\] {
-  background-color: #0B1120;
+  background-color: #121212;
 }
 html.dark .bg-\[\#F1F5F9\],
 html.dark .bg-\[\#F1F5F9\]\/90 {
-  background-color: #182338;
+  background-color: #242424;
+}
+html.dark .bg-\[\#E2E8F0\] {
+  background-color: #2E2E2E;
 }
 html.dark .bg-\[\#FFFFFF\]:not(.keep-light),
 html.dark .bg-white:not(.keep-light) {
-  background-color: #111A2E;
+  background-color: #1C1C1C;
 }
 html.dark .bg-\[\#FFFFFF\]\/92:not(.keep-light) {
-  background-color: rgba(17, 26, 46, 0.9);
+  background-color: rgba(28, 28, 28, 0.92);
+}
+html.dark .bg-\[\#FFFFFF\]\/95:not(.keep-light) {
+  background-color: rgba(28, 28, 28, 0.95);
 }
 html.dark .bg-white\/80:not(.keep-light) {
-  background-color: rgba(11, 17, 32, 0.84);
+  background-color: rgba(18, 18, 18, 0.84);
 }
 html.dark .bg-white\/92:not(.keep-light) {
-  background-color: rgba(11, 17, 32, 0.92);
+  background-color: rgba(18, 18, 18, 0.92);
 }
 html.dark .bg-white\/95:not(.keep-light) {
-  background-color: rgba(11, 17, 32, 0.96);
+  background-color: rgba(18, 18, 18, 0.96);
 }
-html.dark .bg-\[\#EFF6FF\] {
-  background-color: rgba(37, 99, 235, 0.16);
+html.dark .bg-\[\#FFF7ED\],
+html.dark .hover\:bg-\[\#FFF7ED\]:hover {
+  background-color: rgba(249, 115, 22, 0.14);
 }
 html.dark .hover\:bg-\[\#F8FAFC\]:hover {
-  background-color: #182338;
+  background-color: #262626;
+}
+html.dark .hover\:bg-\[\#F8FAFC\]\/60:hover {
+  background-color: rgba(38, 38, 38, 0.65);
 }
 html.dark .hover\:bg-\[\#F1F5F9\]:hover {
-  background-color: #21304B;
+  background-color: #2C2C2C;
+}
+html.dark .hover\:bg-\[\#E2E8F0\]:hover {
+  background-color: #333333;
+}
+html.dark .hover\:bg-\[\#FFFFFF\]:hover:not(.keep-light) {
+  background-color: #282828;
+}
+html.dark .focus\:bg-\[\#FFFFFF\]:focus {
+  background-color: #222222;
+}
+html.dark .disabled\:bg-\[\#E2E8F0\]:disabled {
+  background-color: #262626;
+}
+
+@media (min-width: 768px) {
+  html.dark .md\:bg-\[\#FFFFFF\]:not(.keep-light) {
+    background-color: #1C1C1C;
+  }
+  html.dark .md\:bg-\[\#F8FAFC\] {
+    background-color: #161616;
+  }
 }
 
 /* Borders & Dividers */
 html.dark .border-\[\#E2E8F0\],
 html.dark .border-\[\#E2E8F0\]\/80,
 html.dark .border-\[\#E2E8F0\]\/90 {
-  border-color: #24324A;
+  border-color: #2E2E2E;
 }
 html.dark .border-\[\#CBD5E1\] {
-  border-color: #334561;
+  border-color: #3F3F3F;
 }
 html.dark .border-\[\#94A3B8\] {
-  border-color: #475E82;
+  border-color: #545454;
 }
-html.dark .border-\[\#DBEAFE\] {
-  border-color: rgba(96, 165, 250, 0.28);
+html.dark .border-\[\#1E293B\] {
+  border-color: #3A3A3A;
+}
+html.dark .border-\[\#FED7AA\],
+html.dark .hover\:border-\[\#FED7AA\]:hover {
+  border-color: rgba(251, 146, 60, 0.32);
 }
 html.dark .divide-\[\#E2E8F0\] > :not(:first-child) {
-  border-color: #24324A;
+  border-color: #2E2E2E;
+}
+html.dark .hover\:border-\[\#E2E8F0\]:hover {
+  border-color: #3A3A3A;
 }
 html.dark .hover\:border-\[\#CBD5E1\]:hover {
-  border-color: #3D5273;
+  border-color: #4D4D4D;
+}
+html.dark .hover\:border-\[\#94A3B8\]:hover {
+  border-color: #606060;
+}
+html.dark .disabled\:border-\[\#E2E8F0\]:disabled {
+  border-color: #333333;
+}
+
+@media (min-width: 640px) {
+  html.dark .sm\:border-\[\#E2E8F0\] {
+    border-color: #2E2E2E;
+  }
 }
 
 /* Typography & Accents */
 html.dark .text-\[\#0F172A\]:not(.keep-light) {
-  color: #F1F5F9;
+  color: #F5F5F5;
 }
 html.dark .text-\[\#334155\] {
-  color: #CBD5E1;
+  color: #D4D4D4;
 }
 html.dark .text-\[\#475569\] {
-  color: #94A3B8;
+  color: #A3A3A3;
 }
 html.dark .text-\[\#64748B\] {
-  color: #94A3B8;
+  color: #A3A3A3;
 }
-html.dark .text-\[\#1D4ED8\] {
-  color: #60A5FA;
+html.dark .text-\[\#94A3B8\] {
+  color: #737373;
 }
-html.dark .text-\[\#1E40AF\] {
-  color: #93C5FD;
+html.dark .text-\[\#CBD5E1\] {
+  color: #454545;
+}
+html.dark .text-\[\#EA580C\] {
+  color: #FB923C;
+}
+html.dark .text-\[\#C2410C\] {
+  color: #FDBA74;
+}
+html.dark .text-\[\#16A34A\] {
+  color: #4ADE80;
 }
 html.dark .text-\[\#8C2F2F\] {
   color: #FCA5A5;
@@ -327,16 +1122,102 @@ html.dark .text-\[\#8C2F2F\] {
 html.dark .hover\:text-\[\#0F172A\]:hover {
   color: #FFFFFF;
 }
-html.dark .hover\:text-\[\#1D4ED8\]:hover {
-  color: #93C5FD;
+html.dark .hover\:text-\[\#EA580C\]:hover {
+  color: #FDBA74;
 }
 html.dark .placeholder\:text-\[\#64748B\]::placeholder {
-  color: #64748B;
+  color: #737373;
+}
+html.dark .disabled\:text-\[\#64748B\]:disabled {
+  color: #737373;
 }
 
-/* Dark button & toast surface separation on dark canvas */
+/* Neutral charcoal overlays, badges & toast surfaces on dark canvas */
 html.dark .bg-\[\#0F172A\] {
-  background-color: #1E293B;
+  background-color: #262626;
+}
+html.dark .bg-\[\#0F172A\]\/50 {
+  background-color: rgba(0, 0, 0, 0.62);
+}
+html.dark .bg-\[\#0F172A\]\/65 {
+  background-color: rgba(0, 0, 0, 0.72);
+}
+html.dark .bg-\[\#0F172A\]\/75 {
+  background-color: rgba(18, 18, 18, 0.78);
+}
+html.dark .bg-\[\#0F172A\]\/82 {
+  background-color: rgba(18, 18, 18, 0.84);
+}
+html.dark .bg-\[\#0F172A\]\/85 {
+  background-color: rgba(0, 0, 0, 0.88);
+}
+html.dark .bg-\[\#0F172A\]\/88 {
+  background-color: rgba(18, 18, 18, 0.88);
+}
+
+/* Süper Vitrin GPU-composited slow-motion marquee (zero main-thread layout thrash) */
+@keyframes vitrin-slow-glide {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.vitrin-marquee-viewport {
+  position: relative;
+  overflow: hidden;
+  contain: layout style;
+  touch-action: pan-y;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    #000 14px,
+    #000 calc(100% - 14px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    #000 14px,
+    #000 calc(100% - 14px),
+    transparent 100%
+  );
+}
+
+.vitrin-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: vitrin-slow-glide var(--vitrin-duration, 68s) linear infinite;
+}
+
+.vitrin-marquee-viewport:hover .vitrin-marquee-track,
+.vitrin-marquee-viewport:focus-within .vitrin-marquee-track,
+.vitrin-marquee-viewport[data-paused="true"] .vitrin-marquee-track,
+.vitrin-marquee-viewport[data-dragging="true"] .vitrin-marquee-track,
+.vitrin-marquee-viewport[data-nudging="true"] .vitrin-marquee-track {
+  animation-play-state: paused;
+}
+
+.vitrin-marquee-card {
+  contain: layout style paint;
+}
+
+@keyframes hero-progress-fill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.hero-progress-bar {
+  animation: hero-progress-fill var(--hero-slide-duration, 6800ms) linear forwards;
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -347,5 +1228,18 @@ html.dark .bg-\[\#0F172A\] {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .vitrin-marquee-viewport {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .vitrin-marquee-track {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto;
+  }
+  .vitrin-marquee-clone {
+    display: none !important;
   }
 }

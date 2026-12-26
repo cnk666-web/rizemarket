@@ -1,6 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { sendEmailVerification, type User } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import {
+  addDoc,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
 import {
   BadgeCheck,
   Check,
@@ -10,6 +22,7 @@ import {
   Copy,
   Headphones,
   Heart,
+  LayoutDashboard,
   LayoutGrid,
   Loader2,
   LogOut,
@@ -25,7 +38,7 @@ import {
   Trash2,
   User as UserIcon,
 } from 'lucide-react';
-import type { ActiveView, ProductCategory, UserProfile } from '../types';
+import type { ActiveView, ProductCategory, SupportTicketStatus, UserProfile } from '../types';
 import { FREE_SHIPPING_THRESHOLD, STANDARD_SHIPPING_FEE } from '../data/seedCatalog';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
@@ -38,14 +51,21 @@ import {
   saveSupportRequests,
   saveUserReviews,
   TURKEY_CITIES,
+  type CouponOffer,
   type ProductReview,
   type SavedAddress,
   type SupportRequest,
 } from '../lib/accountData';
 import { AuthPanel } from './AuthModal';
 
+interface DisplaySupportRequest extends Omit<SupportRequest, 'status'> {
+  status: SupportTicketStatus;
+  adminReply?: string;
+}
+
 interface AccountViewProps {
   user: User | null;
+  isAdmin?: boolean;
   profile: UserProfile | null;
   wishlistCount: number;
   onProfileSaved: (profile: UserProfile) => void;
@@ -83,7 +103,7 @@ const HELP_FAQS = [
   },
   {
     q: 'Peynir ve tereyağı kargoda nasıl korunuyor?',
-    a: 'Soğuk zincir gerektiren tüm süt ürünleri özel ısı yalıtımlı termal kutuda buz akülü olarak paketlenir ve aynı gün kargoya hazırlanır.',
+    a: 'Soğuk zincir gerektiren tüm süt ürünleri özel ısı yalıtımlı termal kutuda buz akülü olarak paketlenir; 12:00’den önce verilen siparişler bugün kargoda, sonraki siparişler ertesi iş günü kargolanır.',
   },
   {
     q: 'İade ve değişim koşulları nelerdir?',
@@ -91,7 +111,7 @@ const HELP_FAQS = [
   },
   {
     q: 'Hangi ödeme yöntemleri geçerlidir?',
-    a: '256-bit SSL şifreleme ile güvenli kredi kartı veya kapıda ödeme seçeneklerinden dilediğinizi tercih edebilirsiniz.',
+    a: 'Kredi kartı veya kapıda ödeme seçeneklerinden dilediğinizi tercih edebilirsiniz.',
   },
 ];
 
@@ -108,6 +128,7 @@ const EMPTY_ADDRESS_FORM = {
 
 export function AccountView({
   user,
+  isAdmin = false,
   profile,
   wishlistCount,
   onProfileSaved,
@@ -136,21 +157,60 @@ export function AccountView({
   const [addrError, setAddrError] = useState('');
   const [confirmDeleteAddrId, setConfirmDeleteAddrId] = useState<string | null>(null);
 
-  // Coupons copy state
+  // Coupons state (live from Firestore with fallback)
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [liveCoupons, setLiveCoupons] = useState<CouponOffer[]>(ACCOUNT_COUPONS);
 
   // Reviews State
   const [userReviews, setUserReviews] = useState<ProductReview[]>(() => loadUserReviews());
 
   // Support Requests State
-  const [supportRequests, setSupportRequests] = useState<SupportRequest[]>([]);
+  const [supportRequests, setSupportRequests] = useState<DisplaySupportRequest[]>([]);
   const [supportTopic, setSupportTopic] = useState('Sipariş Durumu');
   const [supportSubject, setSupportSubject] = useState('');
   const [supportMessage, setSupportMessage] = useState('');
   const [supportError, setSupportError] = useState('');
+  const [supportSubmitting, setSupportSubmitting] = useState(false);
 
   // Help FAQ Accordion
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCoupons() {
+      try {
+        const snap = await getDocs(
+          query(collection(db, 'coupons'), where('active', '==', true), limit(50)),
+        );
+        if (cancelled) return;
+        if (snap.empty) {
+          setLiveCoupons(ACCOUNT_COUPONS);
+          return;
+        }
+        const mapped: CouponOffer[] = snap.docs.map((d) => {
+          const data = d.data();
+          const minAmt = Number(data.minCartAmount) || 0;
+          const cat = String(data.category || 'Tümü');
+          return {
+            id: d.id,
+            code: String(data.code || ''),
+            title: String(data.title || ''),
+            description: String(data.description || ''),
+            minCart: minAmt > 0 ? `Alt limit: ₺${minAmt.toLocaleString('tr-TR')}` : 'Alt limit yok',
+            expiresLabel: String(data.expiresLabel || 'Süresiz'),
+            category: cat !== 'Tümü' ? (cat as ProductCategory) : undefined,
+          };
+        });
+        setLiveCoupons(mapped);
+      } catch {
+        if (!cancelled) setLiveCoupons(ACCOUNT_COUPONS);
+      }
+    }
+    loadCoupons();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -160,6 +220,51 @@ export function AccountView({
     setAddresses(loadSavedAddresses(user.uid, profile));
     setSupportRequests(loadSupportRequests(user.uid));
     setUserReviews(loadUserReviews());
+
+    if (!user.emailVerified) return;
+    let cancelled = false;
+    async function loadRemoteTickets() {
+      try {
+        const snap = await getDocs(
+          query(collection(db, 'supportRequests'), where('userId', '==', user!.uid), limit(50)),
+        );
+        if (cancelled) return;
+        const rows = snap.docs
+          .map((d) => {
+            const data = d.data();
+            const dt = data.createdAt?.toDate ? (data.createdAt.toDate() as Date) : null;
+            return {
+              sortMs: dt ? dt.getTime() : 0,
+              item: {
+                id: d.id,
+                topic: String(data.topic || 'Genel'),
+                subject: String(data.subject || ''),
+                message: String(data.message || ''),
+                createdAt: dt
+                  ? new Intl.DateTimeFormat('tr-TR', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }).format(dt)
+                  : 'Az önce',
+                status: (data.status as SupportTicketStatus) || 'Yanıt Bekliyor',
+                adminReply: data.adminReply ? String(data.adminReply) : '',
+              },
+            };
+          })
+          .sort((a, b) => b.sortMs - a.sortMs)
+          .map((r) => r.item);
+        setSupportRequests(rows);
+      } catch {
+        // fall back to localStorage tickets loaded above
+      }
+    }
+    loadRemoteTickets();
+    return () => {
+      cancelled = true;
+    };
   }, [user, profile]);
 
   const defaultAddress = useMemo(
@@ -472,7 +577,7 @@ export function AccountView({
     onNotify('Değerlendirmeniz silindi.');
   }
 
-  function handleSubmitSupport(e: React.FormEvent) {
+  async function handleSubmitSupport(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
     setSupportError('');
@@ -485,23 +590,61 @@ export function AccountView({
       return;
     }
 
+    const formattedNow = new Intl.DateTimeFormat('tr-TR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date());
+
+    if (user.emailVerified) {
+      setSupportSubmitting(true);
+      try {
+        const docRef = await addDoc(collection(db, 'supportRequests'), {
+          userId: user.uid,
+          customerName: (fullName || user.displayName || '').slice(0, 120),
+          customerEmail: (user.email || '').slice(0, 160),
+          topic: supportTopic.slice(0, 60),
+          subject: supportSubject.trim().slice(0, 120),
+          message: supportMessage.trim().slice(0, 1500),
+          status: 'Yanıt Bekliyor',
+          adminReply: '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        const newRemote: DisplaySupportRequest = {
+          id: docRef.id,
+          topic: supportTopic,
+          subject: supportSubject.trim().slice(0, 120),
+          message: supportMessage.trim().slice(0, 1500),
+          createdAt: formattedNow,
+          status: 'Yanıt Bekliyor',
+          adminReply: '',
+        };
+        setSupportRequests((prev) => [newRemote, ...prev]);
+        setSupportSubject('');
+        setSupportMessage('');
+        onNotify('Talebiniz destek ekibimize iletildi.');
+      } catch {
+        setSupportError('Talep gönderilemedi. Lütfen tekrar deneyin.');
+      } finally {
+        setSupportSubmitting(false);
+      }
+      return;
+    }
+
     const newTicket: SupportRequest = {
       id: `req-${Date.now()}`,
       topic: supportTopic,
       subject: supportSubject.trim().slice(0, 100),
       message: supportMessage.trim().slice(0, 1000),
-      createdAt: new Intl.DateTimeFormat('tr-TR', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }).format(new Date()),
+      createdAt: formattedNow,
       status: 'Yanıt Bekliyor',
     };
-    const next = [newTicket, ...supportRequests];
-    setSupportRequests(next);
-    saveSupportRequests(user.uid, next);
+    const nextLocal = [newTicket, ...loadSupportRequests(user.uid)];
+    setSupportRequests((prev) => [newTicket, ...prev]);
+    saveSupportRequests(user.uid, nextLocal);
     setSupportSubject('');
     setSupportMessage('');
     onNotify('Talebiniz kaydedildi.');
@@ -515,7 +658,7 @@ export function AccountView({
       {/* Account Summary Header */}
       <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] border border-[#DBEAFE] text-[#1D4ED8] font-display text-lg font-bold flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] font-display text-lg font-bold flex items-center justify-center shrink-0">
             {avatarInitial}
           </div>
           <div className="min-w-0">
@@ -527,7 +670,7 @@ export function AccountView({
               <span aria-hidden="true">·</span>
               <span>{providers}</span>
               <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1 text-[#1D4ED8] font-medium">
+              <span className="inline-flex items-center gap-1 text-[#EA580C] font-medium">
                 <BadgeCheck className="w-3.5 h-3.5" />
                 {user.emailVerified ? 'Doğrulanmış' : 'Doğrulama bekleniyor'}
               </span>
@@ -535,14 +678,26 @@ export function AccountView({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium border border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] hover:border-[#CBD5E1] cursor-pointer w-fit shrink-0"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          Çıkış Yap
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => onNavigate('admin')}
+              className="btn-outline-accent inline-flex items-center gap-1.5 px-4 py-2 text-xs whitespace-nowrap"
+            >
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              Yönetim Paneli
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium border border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] hover:border-[#CBD5E1] cursor-pointer w-fit shrink-0"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Çıkış Yap
+          </button>
+        </div>
       </div>
 
       {!user.emailVerified && (
@@ -584,7 +739,7 @@ export function AccountView({
               onClick={() => setSection(item.id)}
               className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 border cursor-pointer transition-colors ${
                 active
-                  ? 'bg-[#EFF6FF] border-[#1D4ED8] text-[#1D4ED8] font-semibold'
+                  ? 'bg-[#FFF7ED] border-[#EA580C] text-[#EA580C] font-semibold'
                   : 'bg-[#FFFFFF] border-[#E2E8F0] text-[#475569]'
               }`}
             >
@@ -606,7 +761,7 @@ export function AccountView({
               item.id === 'addresses'
                 ? addresses.length
                 : item.id === 'coupons'
-                  ? ACCOUNT_COUPONS.length
+                  ? liveCoupons.length
                   : item.id === 'reviews'
                     ? myReviews.length
                     : item.id === 'support'
@@ -620,7 +775,7 @@ export function AccountView({
                 onClick={() => setSection(item.id)}
                 className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-colors cursor-pointer text-left ${
                   active
-                    ? 'bg-[#EFF6FF] text-[#1D4ED8] font-semibold'
+                    ? 'bg-[#FFF7ED] text-[#EA580C] font-semibold'
                     : 'text-[#334155] hover:bg-[#F1F5F9] hover:text-[#0F172A]'
                 }`}
               >
@@ -674,9 +829,9 @@ export function AccountView({
                 <button
                   type="button"
                   onClick={() => setSection('addresses')}
-                  className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-left hover:border-[#1D4ED8] transition-colors cursor-pointer space-y-1"
+                  className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-left hover:border-[#EA580C] transition-colors cursor-pointer space-y-1"
                 >
-                  <MapPin className="w-4 h-4 text-[#1D4ED8]" />
+                  <MapPin className="w-4 h-4 text-[#EA580C]" />
                   <p className="font-display text-2xl font-bold tabular-nums text-[#0F172A] pt-1">
                     {addresses.length}
                   </p>
@@ -685,20 +840,20 @@ export function AccountView({
                 <button
                   type="button"
                   onClick={() => setSection('coupons')}
-                  className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-left hover:border-[#1D4ED8] transition-colors cursor-pointer space-y-1"
+                  className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-left hover:border-[#EA580C] transition-colors cursor-pointer space-y-1"
                 >
-                  <TicketPercent className="w-4 h-4 text-[#1D4ED8]" />
+                  <TicketPercent className="w-4 h-4 text-[#EA580C]" />
                   <p className="font-display text-2xl font-bold tabular-nums text-[#0F172A] pt-1">
-                    {ACCOUNT_COUPONS.length}
+                    {liveCoupons.length}
                   </p>
                   <p className="text-xs text-[#475569]">Aktif Kupon</p>
                 </button>
                 <button
                   type="button"
                   onClick={() => onSelectCategory('Tümü')}
-                  className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-left hover:border-[#1D4ED8] transition-colors cursor-pointer space-y-1"
+                  className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-left hover:border-[#EA580C] transition-colors cursor-pointer space-y-1"
                 >
-                  <Heart className="w-4 h-4 text-[#1D4ED8]" />
+                  <Heart className="w-4 h-4 text-[#EA580C]" />
                   <p className="font-display text-2xl font-bold tabular-nums text-[#0F172A] pt-1">
                     {wishlistCount}
                   </p>
@@ -707,9 +862,9 @@ export function AccountView({
                 <button
                   type="button"
                   onClick={() => setSection('reviews')}
-                  className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-left hover:border-[#1D4ED8] transition-colors cursor-pointer space-y-1"
+                  className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-left hover:border-[#EA580C] transition-colors cursor-pointer space-y-1"
                 >
-                  <Star className="w-4 h-4 text-[#1D4ED8]" />
+                  <Star className="w-4 h-4 text-[#EA580C]" />
                   <p className="font-display text-2xl font-bold tabular-nums text-[#0F172A] pt-1">
                     {myReviews.length}
                   </p>
@@ -741,12 +896,12 @@ export function AccountView({
                 </div>
 
                 {defaultAddress ? (
-                  <div className="rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] p-4 space-y-1.5">
+                  <div className="rounded-xl border border-[#FED7AA] bg-[#FFF7ED] p-4 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-[#0F172A]">
                         {defaultAddress.label}
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-[#1D4ED8] text-white text-[10px] font-semibold">
+                      <span className="px-2 py-0.5 rounded bg-[#EA580C] text-white text-[10px] font-semibold">
                         Varsayılan
                       </span>
                     </div>
@@ -870,7 +1025,7 @@ export function AccountView({
               {addrFormOpen && (
                 <form
                   onSubmit={handleSaveAddress}
-                  className="rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] p-4 sm:p-5 space-y-4"
+                  className="rounded-xl border border-[#FED7AA] bg-[#FFF7ED] p-4 sm:p-5 space-y-4"
                 >
                   <h3 className="text-sm font-semibold text-[#0F172A]">
                     {editingAddrId ? 'Adresi Düzenle' : 'Yeni Adres Ekle'}
@@ -887,7 +1042,7 @@ export function AccountView({
                         value={addrForm.label}
                         onChange={(e) => setAddrForm({ ...addrForm, label: e.target.value })}
                         placeholder="Ev, İş, Yazlık..."
-                        className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] focus:outline-none focus:border-[#1D4ED8]"
+                        className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] focus:outline-none focus:border-[#EA580C]"
                       />
                     </div>
                     <div>
@@ -899,7 +1054,7 @@ export function AccountView({
                         required
                         value={addrForm.fullName}
                         onChange={(e) => setAddrForm({ ...addrForm, fullName: e.target.value })}
-                        className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] focus:outline-none focus:border-[#1D4ED8]"
+                        className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] focus:outline-none focus:border-[#EA580C]"
                       />
                     </div>
                     <div>
@@ -911,7 +1066,7 @@ export function AccountView({
                         value={addrForm.phone}
                         onChange={(e) => setAddrForm({ ...addrForm, phone: e.target.value })}
                         placeholder="05XX XXX XX XX"
-                        className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] font-mono focus:outline-none focus:border-[#1D4ED8]"
+                        className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] font-mono focus:outline-none focus:border-[#EA580C]"
                       />
                     </div>
                   </div>
@@ -922,7 +1077,7 @@ export function AccountView({
                       <select
                         value={addrForm.city}
                         onChange={(e) => setAddrForm({ ...addrForm, city: e.target.value })}
-                        className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] focus:outline-none focus:border-[#1D4ED8]"
+                        className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] focus:outline-none focus:border-[#EA580C]"
                       >
                         {TURKEY_CITIES.map((city) => (
                           <option key={city} value={city}>
@@ -938,7 +1093,7 @@ export function AccountView({
                         value={addrForm.district}
                         onChange={(e) => setAddrForm({ ...addrForm, district: e.target.value })}
                         placeholder="Örn: Kadıköy"
-                        className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] focus:outline-none focus:border-[#1D4ED8]"
+                        className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] focus:outline-none focus:border-[#EA580C]"
                       />
                     </div>
                     <div>
@@ -950,7 +1105,7 @@ export function AccountView({
                         value={addrForm.postalCode}
                         onChange={(e) => setAddrForm({ ...addrForm, postalCode: e.target.value })}
                         placeholder="53000"
-                        className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] font-mono focus:outline-none focus:border-[#1D4ED8]"
+                        className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] font-mono focus:outline-none focus:border-[#EA580C]"
                       />
                     </div>
                   </div>
@@ -965,7 +1120,7 @@ export function AccountView({
                       value={addrForm.address}
                       onChange={(e) => setAddrForm({ ...addrForm, address: e.target.value })}
                       placeholder="Mahalle, cadde, sokak, bina ve daire numarası"
-                      className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] resize-none focus:outline-none focus:border-[#1D4ED8]"
+                      className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] resize-none focus:outline-none focus:border-[#EA580C]"
                     />
                   </div>
 
@@ -974,7 +1129,7 @@ export function AccountView({
                       type="checkbox"
                       checked={addrForm.isDefault}
                       onChange={(e) => setAddrForm({ ...addrForm, isDefault: e.target.checked })}
-                      className="rounded border-[#CBD5E1] accent-[#1D4ED8]"
+                      className="rounded border-[#CBD5E1] accent-[#EA580C]"
                     />
                     <span>Bu adresi varsayılan teslimat adresi yap</span>
                   </label>
@@ -1015,7 +1170,7 @@ export function AccountView({
                       key={addr.id}
                       className={`rounded-xl border p-4 flex flex-col justify-between gap-4 transition-colors ${
                         addr.isDefault
-                          ? 'border-[#1D4ED8] bg-[#EFF6FF]'
+                          ? 'border-[#EA580C] bg-[#FFF7ED]'
                           : 'border-[#E2E8F0] bg-[#F8FAFC]'
                       }`}
                     >
@@ -1023,7 +1178,7 @@ export function AccountView({
                         <div className="flex items-center justify-between gap-2">
                           <h3 className="text-sm font-semibold text-[#0F172A]">{addr.label}</h3>
                           {addr.isDefault ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1D4ED8] text-white text-[10px] font-semibold">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#EA580C] text-white text-[10px] font-semibold">
                               <Check className="w-3 h-3" />
                               Varsayılan
                             </span>
@@ -1031,7 +1186,7 @@ export function AccountView({
                             <button
                               type="button"
                               onClick={() => handleSetDefaultAddress(addr.id)}
-                              className="text-[11px] font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+                              className="text-[11px] font-semibold text-[#EA580C] hover:underline cursor-pointer"
                             >
                               Varsayılan Yap
                             </button>
@@ -1053,7 +1208,7 @@ export function AccountView({
                         <button
                           type="button"
                           onClick={() => handleEditAddress(addr)}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[#0F172A] hover:text-[#1D4ED8] cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#0F172A] hover:text-[#EA580C] cursor-pointer"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                           Düzenle
@@ -1117,7 +1272,7 @@ export function AccountView({
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] focus:outline-none focus:border-[#1D4ED8]"
+                    className="w-full px-3 py-2.5 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
                 <div>
@@ -1127,7 +1282,7 @@ export function AccountView({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="05XX XXX XX XX"
-                    className="w-full px-3 py-2.5 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] font-mono focus:outline-none focus:border-[#1D4ED8]"
+                    className="w-full px-3 py-2.5 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] font-mono focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
                 <div>
@@ -1155,7 +1310,7 @@ export function AccountView({
               </div>
 
               {profileFeedback && (
-                <p className="text-xs text-[#1D4ED8] font-medium">{profileFeedback}</p>
+                <p className="text-xs text-[#EA580C] font-medium">{profileFeedback}</p>
               )}
               {profileError && <p className="text-xs text-[#8C2F2F]">{profileError}</p>}
 
@@ -1171,7 +1326,7 @@ export function AccountView({
                 <button
                   type="button"
                   onClick={() => setSection('addresses')}
-                  className="text-xs font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+                  className="text-xs font-medium text-[#EA580C] hover:underline cursor-pointer"
                 >
                   Teslimat adreslerimi düzenle →
                 </button>
@@ -1192,8 +1347,8 @@ export function AccountView({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] p-5 space-y-3">
-                  <span className="inline-block px-2.5 py-0.5 rounded bg-[#1D4ED8] text-white text-[10px] font-semibold">
+                <div className="rounded-xl border border-[#FED7AA] bg-[#FFF7ED] p-5 space-y-3">
+                  <span className="inline-block px-2.5 py-0.5 rounded bg-[#EA580C] text-white text-[10px] font-semibold">
                     Otomatik Avantaj
                   </span>
                   <h3 className="font-display text-base font-semibold text-[#0F172A]">
@@ -1268,7 +1423,7 @@ export function AccountView({
                     onClick={() => onNavigate('advisor')}
                     className="btn-secondary px-4 py-2 text-xs inline-flex items-center gap-1.5"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#EA580C]" />
                     Danışmana Sor
                   </button>
                 </div>
@@ -1287,7 +1442,7 @@ export function AccountView({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {ACCOUNT_COUPONS.map((coupon) => {
+                {liveCoupons.map((coupon) => {
                   const copied = copiedCode === coupon.code;
                   return (
                     <article
@@ -1296,7 +1451,7 @@ export function AccountView({
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold tracking-wider px-2.5 py-1 rounded-md bg-[#EFF6FF] border border-[#DBEAFE] text-[#1D4ED8]">
+                          <span className="font-mono text-xs font-bold tracking-wider px-2.5 py-1 rounded-md bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C]">
                             {coupon.code}
                           </span>
                           <span className="text-[11px] text-[#64748B]">
@@ -1319,10 +1474,10 @@ export function AccountView({
                           <button
                             type="button"
                             onClick={() => handleCopyCoupon(coupon.code)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] hover:border-[#1D4ED8] hover:text-[#1D4ED8] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] hover:border-[#EA580C] hover:text-[#EA580C] cursor-pointer"
                           >
                             {copied ? (
-                              <Check className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                              <Check className="w-3.5 h-3.5 text-[#EA580C]" />
                             ) : (
                               <Copy className="w-3.5 h-3.5" />
                             )}
@@ -1332,7 +1487,7 @@ export function AccountView({
                             <button
                               type="button"
                               onClick={() => onSelectCategory(coupon.category!)}
-                              className="text-xs font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+                              className="text-xs font-medium text-[#EA580C] hover:underline cursor-pointer"
                             >
                               Ürünler
                             </button>
@@ -1387,7 +1542,7 @@ export function AccountView({
                             {review.productTitle}
                           </p>
                           <div className="flex items-center gap-2 mt-0.5">
-                            <div className="flex items-center gap-0.5 text-[#1D4ED8]">
+                            <div className="flex items-center gap-0.5 text-[#EA580C]">
                               {[1, 2, 3, 4, 5].map((star) => (
                                 <Star
                                   key={star}
@@ -1444,7 +1599,7 @@ export function AccountView({
                     <select
                       value={supportTopic}
                       onChange={(e) => setSupportTopic(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] focus:outline-none focus:border-[#1D4ED8]"
+                      className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] focus:outline-none focus:border-[#EA580C]"
                     >
                       <option value="Sipariş Durumu">Sipariş Durumu</option>
                       <option value="Kargo & Soğuk Zincir">Kargo & Soğuk Zincir</option>
@@ -1461,7 +1616,7 @@ export function AccountView({
                       value={supportSubject}
                       onChange={(e) => setSupportSubject(e.target.value)}
                       placeholder="Kısa başlık"
-                      className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] focus:outline-none focus:border-[#1D4ED8]"
+                      className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] focus:outline-none focus:border-[#EA580C]"
                     />
                   </div>
                 </div>
@@ -1475,12 +1630,17 @@ export function AccountView({
                     value={supportMessage}
                     onChange={(e) => setSupportMessage(e.target.value)}
                     placeholder="Sorunuzu veya talebinizi detaylı olarak yazın..."
-                    className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] resize-none focus:outline-none focus:border-[#1D4ED8]"
+                    className="w-full px-3 py-2 rounded-lg text-sm bg-[#FFFFFF] border border-[#CBD5E1] text-[#0F172A] resize-none focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
                 {supportError && <p className="text-xs text-[#8C2F2F]">{supportError}</p>}
                 <div className="flex justify-end">
-                  <button type="submit" className="btn-primary px-5 py-2 text-xs">
+                  <button
+                    type="submit"
+                    disabled={supportSubmitting}
+                    className="btn-primary px-5 py-2 text-xs inline-flex items-center gap-1.5"
+                  >
+                    {supportSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     Talebi Gönder
                   </button>
                 </div>
@@ -1496,11 +1656,25 @@ export function AccountView({
                           <span className="text-sm font-semibold text-[#0F172A]">
                             {req.subject}
                           </span>
-                          <span className="px-2 py-0.5 rounded bg-[#EFF6FF] border border-[#DBEAFE] text-[10px] font-semibold text-[#1D4ED8]">
+                          <span
+                            className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${
+                              req.status === 'Yanıtlandı'
+                                ? 'bg-[#DCFCE7] border-[#BBF7D0] text-[#166534]'
+                                : req.status === 'Kapatıldı'
+                                  ? 'bg-[#F1F5F9] border-[#E2E8F0] text-[#475569]'
+                                  : 'bg-[#FFF7ED] border-[#FED7AA] text-[#EA580C]'
+                            }`}
+                          >
                             {req.status}
                           </span>
                         </div>
                         <p className="text-xs text-[#475569]">{req.message}</p>
+                        {req.adminReply && (
+                          <div className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2 text-xs space-y-0.5 mt-1">
+                            <p className="font-semibold text-[#0F172A]">Destek Ekibi Yanıtı</p>
+                            <p className="text-[#475569] leading-relaxed">{req.adminReply}</p>
+                          </div>
+                        )}
                         <p className="text-[11px] text-[#64748B]">
                           {req.topic} · {req.createdAt}
                         </p>

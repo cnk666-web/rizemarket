@@ -25,6 +25,32 @@ export const CATEGORY_GALLERY_DEFAULTS: Record<ProductCategory, string[]> = {
     '/src/assets/images/hero_rize_terraces_1798097706342.jpg',
     '/src/assets/images/banner_free_shipping_1798115927099.jpg',
   ],
+  'Taze Meyve': [
+    '/src/assets/images/rize_fresh_mandarin_kiwi_1798154253677.jpg',
+    '/src/assets/images/rize_fresh_likapa_berries_1798154254851.jpg',
+    '/src/assets/images/hero_rize_terraces_1798097706342.jpg',
+    '/src/assets/images/banner_fresh_packing_clean_1798115942466.jpg',
+    '/src/assets/images/banner_free_shipping_1798115927099.jpg',
+  ],
+  'Rizespor': [
+    '/src/assets/images/rizespor_scarf_beanie_1798154255092.jpg',
+    '/src/assets/images/rizespor_mug_accessories_1798154254866.jpg',
+    '/src/assets/images/banner_fresh_packing_clean_1798115942466.jpg',
+    '/src/assets/images/banner_secure_shopping_1798115927164.jpg',
+    '/src/assets/images/banner_free_shipping_1798115927099.jpg',
+  ],
+  'Yöresel Tatlı & Fırın': [
+    '/src/assets/images/rize_laz_boregi_bakery_1798154257955.jpg',
+    '/src/assets/images/gallery_tea_brewing_1798116611499.jpg',
+    '/src/assets/images/banner_fresh_packing_clean_1798115942466.jpg',
+    '/src/assets/images/banner_free_shipping_1798115927099.jpg',
+  ],
+  'Yöresel Kiler & Turşu': [
+    '/src/assets/images/rize_pantry_pickles_beans_1798154256365.jpg',
+    '/src/assets/images/rize_cornmeal_flour_1798115204585.jpg',
+    '/src/assets/images/hero_rize_terraces_1798097706342.jpg',
+    '/src/assets/images/banner_fresh_packing_clean_1798115942466.jpg',
+  ],
 };
 
 export interface GallerySlide {
@@ -66,7 +92,10 @@ export function getProductGallery(product: Product): GallerySlide[] {
 
   // If the admin has not yet configured 5 distinct images, fill with category-relevant context photos
   if (unique.length < 5) {
-    const defaults = CATEGORY_GALLERY_DEFAULTS[product.category] || [];
+    const defaults =
+      CATEGORY_GALLERY_DEFAULTS[product.category] ||
+      CATEGORY_GALLERY_DEFAULTS['Hediyelik Eşya'] ||
+      [];
     for (const fallback of defaults) {
       if (unique.length >= 5) break;
       pushUnique(fallback);

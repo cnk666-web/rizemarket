@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Coffee, Gift, Package, Wheat } from 'lucide-react';
+import { Apple, Coffee, Croissant, Flag, Gift, Package, Wheat } from 'lucide-react';
 import type { ProductCategory } from '../types';
+
+export type ProductVisualSize = 'thumb' | 'card' | 'detail' | 'full';
 
 interface ProductVisualProps {
   imageUrl: string;
@@ -8,6 +10,51 @@ interface ProductVisualProps {
   title: string;
   category: ProductCategory;
   className?: string;
+  size?: ProductVisualSize;
+  priority?: boolean;
+}
+
+const SIZE_INTRINSIC_PX: Record<Exclude<ProductVisualSize, 'full'>, number> = {
+  thumb: 112,
+  card: 480,
+  detail: 720,
+};
+
+export function getOptimizedProductImageUrl(
+  url: string,
+  size: ProductVisualSize = 'card',
+): string {
+  const clean = url?.trim();
+  if (!clean || size === 'full') return clean || '';
+
+  // Static catalog assets in /src/assets/images/<file>
+  if (
+    clean.startsWith('/src/assets/images/') &&
+    !clean.startsWith('/src/assets/images/thumbs/') &&
+    !clean.startsWith('/src/assets/images/cards/') &&
+    !clean.startsWith('/src/assets/images/detail/')
+  ) {
+    const filename = clean.slice('/src/assets/images/'.length);
+    if (filename && !filename.includes('/')) {
+      if (size === 'thumb') {
+        return `/src/assets/images/thumbs/${filename}`;
+      }
+      const stem = filename.replace(/\.[^/.]+$/, '');
+      if (size === 'card') {
+        return `/src/assets/images/cards/${stem}.webp`;
+      }
+      if (size === 'detail') {
+        return `/src/assets/images/detail/${stem}.webp`;
+      }
+    }
+  }
+
+  // Uploaded product images served by Express with cached on-demand WebP resizing
+  if (clean.startsWith('/uploads/products/') && !clean.includes('?')) {
+    return `${clean}?size=${size}`;
+  }
+
+  return clean;
 }
 
 function HammeredCopperSahanPlate() {
@@ -95,13 +142,19 @@ function CategoryFallback({ title, category }: { title: string; category: Produc
       ? Coffee
       : category === 'Hediyelik Eşya'
         ? Gift
-        : category === 'Bal & Kahvaltılık'
-          ? Wheat
-          : Package;
+        : category === 'Taze Meyve'
+          ? Apple
+          : category === 'Rizespor'
+            ? Flag
+            : category === 'Yöresel Tatlı & Fırın'
+              ? Croissant
+              : category === 'Bal & Kahvaltılık' || category === 'Yöresel Kiler & Turşu'
+                ? Wheat
+                : Package;
 
   return (
     <div className="w-full h-full bg-[#F1F5F9] flex flex-col items-center justify-center p-6 text-center select-none">
-      <div className="w-12 h-12 border border-[#CBD5E1] bg-[#F8FAFC] flex items-center justify-center mb-3 text-[#1D4ED8]">
+      <div className="w-12 h-12 border border-[#CBD5E1] bg-[#F8FAFC] flex items-center justify-center mb-3 text-[#EA580C]">
         <Icon className="w-5 h-5 stroke-[1.5]" />
       </div>
       <span className="text-xs text-[#475569] tracking-wide mb-1">{category}</span>
@@ -116,12 +169,17 @@ export function ProductVisual({
   title,
   category,
   className = '',
+  size = 'card',
+  priority = false,
 }: ProductVisualProps) {
+  const preferredUrl = getOptimizedProductImageUrl(imageUrl, size);
+  const [activeSrc, setActiveSrc] = useState(preferredUrl);
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
+    setActiveSrc(getOptimizedProductImageUrl(imageUrl, size));
     setImgFailed(false);
-  }, [imageUrl]);
+  }, [imageUrl, size]);
 
   if (svgVariant === 'copper-sahan') {
     return (
@@ -131,7 +189,7 @@ export function ProductVisual({
     );
   }
 
-  if (!imageUrl || imgFailed) {
+  if (!activeSrc || imgFailed) {
     return (
       <div className={`overflow-hidden bg-[#F1F5F9] ${className}`}>
         <CategoryFallback title={title} category={category} />
@@ -139,14 +197,26 @@ export function ProductVisual({
     );
   }
 
+  const intrinsicPx = size !== 'full' ? SIZE_INTRINSIC_PX[size] : undefined;
+
   return (
     <div className={`overflow-hidden bg-[#F1F5F9] ${className}`}>
       <img
-        src={imageUrl}
+        src={activeSrc}
         alt={title}
+        width={intrinsicPx}
+        height={intrinsicPx}
+        loading={priority ? 'eager' : 'lazy'}
+        decoding="async"
         referrerPolicy="no-referrer"
-        onError={() => setImgFailed(true)}
-        className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+        onError={() => {
+          if (imageUrl && activeSrc !== imageUrl) {
+            setActiveSrc(imageUrl);
+          } else {
+            setImgFailed(true);
+          }
+        }}
+        className="w-full h-full object-cover transition-[filter] duration-200 group-hover:brightness-[1.03]"
       />
     </div>
   );
