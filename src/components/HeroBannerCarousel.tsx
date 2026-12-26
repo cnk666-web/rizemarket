@@ -602,7 +602,7 @@ export function HeroBannerCarousel({
           </div>
         </div>
 
-        {/* Attached Native-App Direct-Sales Product Dock (high contrast in light & dark mode) */}
+        {/* Attached Native-App Direct-Sales Product Dock */}
         {activeProduct && (
           <div className="bg-[#FFFFFF] border-t border-[#E2E8F0] p-3.5 sm:p-4 space-y-3">
             {/* Compact Product Row (entire row opens product detail) */}
