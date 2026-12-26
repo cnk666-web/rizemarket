@@ -27,7 +27,22 @@
     />
     <meta name="author" content="Rizeden.net" />
     <meta name="theme-color" content="#EA580C" />
-    <meta name="color-scheme" content="light" />
+    <script>
+      (function () {
+        try {
+          var key = 'rizemarket_theme_v1';
+          var mode = localStorage.getItem(key) || 'system';
+          var sysDark =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = mode === 'dark' || (mode === 'system' && sysDark);
+          document.documentElement.classList.toggle('dark', isDark);
+          document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+          document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', isDark ? '#121212' : '#EA580C');
+        } catch (e) {}
+      })();
+    </script>
     <meta name="geo.region" content="TR-53" />
     <meta name="geo.placename" content="Rize" />
     <link rel="canonical" href="https://rizeden.net/" />

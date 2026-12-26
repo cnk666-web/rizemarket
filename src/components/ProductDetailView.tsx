@@ -708,7 +708,7 @@ export function ProductDetailView({
               <div
                 className={`relative w-full rounded-xl overflow-hidden group select-none touch-pan-y ${
                   isRizespor
-                    ? 'bg-[#FFFFFF] rizespor-photo-frame'
+                    ? 'bg-[#FFFFFF] keep-light rizespor-photo-frame'
                     : 'border border-[#E2E8F0] bg-[#F8FAFC]'
                 }`}
                 onPointerDown={handleGalleryPointerDown}
@@ -781,7 +781,7 @@ export function ProductDetailView({
                         setActiveImageIndex((idx) => (idx - 1 + gallery.length) % gallery.length);
                       }}
                       aria-label="Önceki görsel"
-                      className="absolute left-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[#FFFFFF]/92 border border-[#E2E8F0] text-[#0F172A] shadow-xs flex items-center justify-center hover:bg-[#FFFFFF] transition-all cursor-pointer active:scale-95"
+                      className="absolute left-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[#FFFFFF]/92 keep-light border border-[#E2E8F0] text-[#0F172A] shadow-xs flex items-center justify-center hover:bg-[#FFFFFF] transition-all cursor-pointer active:scale-95"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
@@ -793,7 +793,7 @@ export function ProductDetailView({
                         setActiveImageIndex((idx) => (idx + 1) % gallery.length);
                       }}
                       aria-label="Sonraki görsel"
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[#FFFFFF]/92 border border-[#E2E8F0] text-[#0F172A] shadow-xs flex items-center justify-center hover:bg-[#FFFFFF] transition-all cursor-pointer active:scale-95"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[#FFFFFF]/92 keep-light border border-[#E2E8F0] text-[#0F172A] shadow-xs flex items-center justify-center hover:bg-[#FFFFFF] transition-all cursor-pointer active:scale-95"
                     >
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
@@ -812,7 +812,7 @@ export function ProductDetailView({
                     setZoomOpen(true);
                   }}
                   aria-label="Görseli tam ekran görüntüle"
-                  className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FFFFFF]/92 border border-[#E2E8F0] text-[10px] font-medium text-[#0F172A] hover:bg-[#FFFFFF] transition-colors cursor-pointer"
+                  className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FFFFFF]/92 keep-light border border-[#E2E8F0] text-[10px] font-medium text-[#0F172A] hover:bg-[#FFFFFF] transition-colors cursor-pointer"
                 >
                   <ZoomIn className="w-3 h-3" />
                   <span>Büyüt</span>
@@ -832,7 +832,7 @@ export function ProductDetailView({
                       onClick={() => setActiveImageIndex(idx)}
                       aria-label={slide.label}
                       aria-current={isSelected ? 'true' : undefined}
-                      className={`aspect-square rounded-md overflow-hidden border bg-[#FFFFFF] transition-all cursor-pointer ${
+                      className={`aspect-square rounded-md overflow-hidden border bg-[#FFFFFF] keep-light transition-all cursor-pointer ${
                         isSelected
                           ? isRizespor
                             ? 'border-[#86EFAC] ring-2 ring-[#86EFAC]/55 opacity-100'
@@ -2149,7 +2149,7 @@ export function ProductDetailView({
                     className="group rizespor-card-unified border rounded-xl flex flex-col min-w-0 transition-transform duration-200 hover:-translate-y-0.5"
                   >
                     <div className="p-2.5">
-                      <div className="relative rounded-lg overflow-hidden bg-[#FFFFFF] rizespor-photo-frame">
+                      <div className="relative rounded-lg overflow-hidden bg-[#FFFFFF] keep-light rizespor-photo-frame">
                         <button
                           type="button"
                           onClick={() => onSelectProduct(item)}

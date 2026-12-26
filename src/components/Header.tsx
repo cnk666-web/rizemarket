@@ -18,6 +18,7 @@ import type { ActiveView, CategoryRecord, Product, ProductCategory } from '../ty
 import { getCategoryIcon } from '../lib/categoryIcons';
 import { formatTRY } from '../lib/firebase';
 import { FREE_SHIPPING_THRESHOLD } from '../data/seedCatalog';
+import { ThemeSegmentedControl, ThemeToggle } from './ThemeToggle';
 import { BrandLogo } from './BrandLogo';
 import { isWomenCraftProduct } from '../lib/womenCraft';
 import { WomenCraftBadge } from './WomenCraftBadge';
@@ -715,7 +716,7 @@ export function Header({
                                           fallbackIcon={matchedCat?.icon}
                                           className={`w-14 h-14 rounded-lg shrink-0 border ${
                                             isRizesporProd
-                                              ? 'border-white/70 bg-white'
+                                              ? 'border-white/70 bg-white keep-light'
                                               : 'border-[#E2E8F0]/70 bg-[#FFF7ED]'
                                           }`}
                                           imgClassName="transition-transform duration-200 group-hover/prod:scale-105"
@@ -960,8 +961,11 @@ export function Header({
           </form>
         </nav>
 
-        {/* Zone 3: Auth CTA + Cart pill button + Mobile menu trigger */}
+        {/* Zone 3: Theme switcher + Auth CTA + Cart pill button + Mobile menu trigger */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="hidden lg:block">
+            <ThemeToggle />
+          </div>
           {!isLoggedIn && onOpenAuth && (
             <button
               type="button"
@@ -972,8 +976,8 @@ export function Header({
               aria-label="Giriş Yap veya Kayıt Ol"
               className={`btn-outline-accent rounded-full inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-[38px] sm:px-3.5 text-xs sm:text-[13px] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
                 isRizesporTheme
-                  ? 'focus-visible:ring-[#00703C]'
-                  : 'focus-visible:ring-[#EA580C]'
+                  ? 'focus-visible:ring-[#00703C] dark:focus-visible:ring-[#34D399] dark:focus-visible:ring-offset-[#0E1418]'
+                  : 'focus-visible:ring-[#EA580C] dark:focus-visible:ring-offset-[#121212]'
               }`}
             >
               <LogIn className="w-4 h-4 shrink-0" />
@@ -1226,6 +1230,14 @@ export function Header({
               <span>Giriş Yap / Kayıt Ol</span>
             </button>
           )}
+          <div
+            className={`mt-3 pt-3 border-t ${
+              isRizesporTheme ? 'border-[#00703C]/20 dark:border-[#34D399]/20' : 'border-[#E2E8F0]'
+            }`}
+          >
+            <p className="text-[11px] font-medium text-[#64748B] px-1 mb-2">Görünüm Modu</p>
+            <ThemeSegmentedControl />
+          </div>
         </nav>
       )}
     </header>
