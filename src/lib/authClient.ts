@@ -49,8 +49,11 @@ function createAuthError(code: string, message: string): AuthError {
 }
 
 // Session token is held strictly in JS memory (never written to localStorage or sessionStorage).
+// Persistent login across page refreshes is backed by the server-issued HttpOnly cookie.
 let sessionToken: string | null = null;
 let currentUser: SelfHostedUser | null = null;
+let initialSessionResolved = false;
+let initialSessionPromise: Promise<void> | null = null;
 const listeners = new Set<(user: SelfHostedUser | null) => void>();
 
 function notifyListeners(): void {
@@ -61,6 +64,40 @@ function notifyListeners(): void {
       // Ignore individual subscriber errors
     }
   }
+}
+
+async function ensureInitialSessionRestored(): Promise<void> {
+  if (initialSessionResolved) return;
+  if (initialSessionPromise) return initialSessionPromise;
+
+  initialSessionPromise = (async () => {
+    try {
+      const headers: Record<string, string> = { 'X-Requested-With': 'fetch' };
+      if (sessionToken) {
+        headers.Authorization = `Bearer ${sessionToken}`;
+      }
+      const res = await fetch('/api/auth/me', {
+        method: 'GET',
+        headers,
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { user?: ServerAuthUser };
+        if (json.user && !currentUser) {
+          currentUser = makeUserObject(json.user);
+        }
+      }
+    } catch {
+      // Ignore initial restore network error and fall back to signed-out state
+    } finally {
+      initialSessionResolved = true;
+      initialSessionPromise = null;
+      notifyListeners();
+    }
+  })();
+
+  return initialSessionPromise;
 }
 
 function makeUserObject(data: ServerAuthUser): SelfHostedUser {
@@ -88,9 +125,13 @@ function makeUserObject(data: ServerAuthUser): SelfHostedUser {
       };
     },
     async reload(): Promise<void> {
-      if (!sessionToken) return;
+      const headers: Record<string, string> = { 'X-Requested-With': 'fetch' };
+      if (sessionToken) {
+        headers.Authorization = `Bearer ${sessionToken}`;
+      }
       const res = await fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${sessionToken}` },
+        headers,
+        credentials: 'same-origin',
         cache: 'no-store',
       });
       if (!res.ok) {
@@ -134,7 +175,11 @@ export function onAuthStateChanged(
   callback: (user: SelfHostedUser | null) => void,
 ): () => void {
   listeners.add(callback);
-  callback(currentUser);
+  if (initialSessionResolved) {
+    callback(currentUser);
+  } else {
+    void ensureInitialSessionRestored();
+  }
   return () => {
     listeners.delete(callback);
   };
@@ -144,13 +189,17 @@ async function authJsonRequest<T>(
   url: string,
   options: { method?: string; body?: Record<string, unknown>; withAuth?: boolean } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'fetch',
+  };
   if (options.withAuth && sessionToken) {
     headers.Authorization = `Bearer ${sessionToken}`;
   }
   const res = await fetch(url, {
     method: options.method || 'GET',
     headers,
+    credentials: 'same-origin',
     cache: 'no-store',
     ...(options.body ? { body: JSON.stringify(options.body) } : {}),
   });
@@ -186,6 +235,7 @@ export async function loginWithEmail(email: string, password: string): Promise<S
   });
   sessionToken = json.token;
   currentUser = makeUserObject(json.user);
+  initialSessionResolved = true;
   notifyListeners();
   return currentUser;
 }
@@ -204,6 +254,7 @@ export async function registerWithEmail(
   );
   sessionToken = json.token;
   currentUser = makeUserObject(json.user);
+  initialSessionResolved = true;
   notifyListeners();
   return currentUser;
 }
@@ -222,6 +273,7 @@ export async function bootstrapAdminAccount(
   );
   sessionToken = json.token;
   currentUser = makeUserObject(json.user);
+  initialSessionResolved = true;
   notifyListeners();
   return currentUser;
 }
@@ -230,13 +282,17 @@ export async function signOut(_authInstance?: SelfHostedAuth): Promise<void> {
   const tok = sessionToken;
   sessionToken = null;
   currentUser = null;
+  initialSessionResolved = true;
   notifyListeners();
+  const headers: Record<string, string> = { 'X-Requested-With': 'fetch' };
   if (tok) {
-    await fetch('/api/auth/logout', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${tok}` },
-    }).catch(() => {});
+    headers.Authorization = `Bearer ${tok}`;
   }
+  await fetch('/api/auth/logout', {
+    method: 'POST',
+    headers,
+    credentials: 'same-origin',
+  }).catch(() => {});
 }
 
 export async function updateAccountProfile(payload: {

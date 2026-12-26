@@ -299,11 +299,84 @@ async function createSessionForUser(userId: string): Promise<string> {
   return rawToken;
 }
 
+export const SESSION_COOKIE_NAME = 'rizeden_session';
+
 function extractBearerToken(req: Request): string | null {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.slice('Bearer '.length).trim();
   return token.length >= 20 && token.length <= 256 ? token : null;
+}
+
+function extractSessionCookieToken(req: Request): string | null {
+  const rawCookie = req.headers.cookie;
+  if (!rawCookie || typeof rawCookie !== 'string') return null;
+  const parts = rawCookie.split(';');
+  for (const part of parts) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const name = part.slice(0, eqIdx).trim();
+    if (name !== SESSION_COOKIE_NAME) continue;
+    const rawVal = part.slice(eqIdx + 1).trim();
+    if (!rawVal) return null;
+    try {
+      const decoded = decodeURIComponent(rawVal).trim();
+      if (decoded.length >= 20 && decoded.length <= 256 && /^[A-Za-z0-9_-]+$/.test(decoded)) {
+        return decoded;
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+  return null;
+}
+
+function getExpectedRequestHost(req: Request): string {
+  const forwardedHost = String(req.headers['x-forwarded-host'] || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  if (forwardedHost) return forwardedHost;
+  return String(req.headers.host || '').trim().toLowerCase();
+}
+
+function isCookieCsrfVerified(req: Request): boolean {
+  const method = (req.method || 'GET').toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+    return true;
+  }
+  const expectedHost = getExpectedRequestHost(req);
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+  if (origin) {
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      return Boolean(expectedHost && originHost === expectedHost);
+    } catch {
+      return false;
+    }
+  }
+  const referer = typeof req.headers.referer === 'string' ? req.headers.referer.trim() : '';
+  if (referer) {
+    try {
+      const refererHost = new URL(referer).host.toLowerCase();
+      if (expectedHost && refererHost === expectedHost) {
+        return true;
+      }
+    } catch {
+      // Fall through to custom header check
+    }
+  }
+  const requestedWith = String(req.headers['x-requested-with'] || '').trim();
+  return requestedWith.length > 0;
+}
+
+function extractSessionToken(req: Request): { token: string; source: 'bearer' | 'cookie' } | null {
+  const bearer = extractBearerToken(req);
+  if (bearer) return { token: bearer, source: 'bearer' };
+  const cookie = extractSessionCookieToken(req);
+  if (cookie) return { token: cookie, source: 'cookie' };
+  return null;
 }
 
 export async function getAuthStatus(primaryAdminEmail: string): Promise<{
@@ -466,9 +539,12 @@ export async function loginUser(
 }
 
 export async function logoutSession(req: Request): Promise<void> {
-  const rawToken = extractBearerToken(req);
-  if (!rawToken) return;
-  const tokenHash = hashSessionToken(rawToken);
+  const extracted = extractSessionToken(req);
+  if (!extracted) return;
+  if (extracted.source === 'cookie' && !isCookieCsrfVerified(req)) {
+    return;
+  }
+  const tokenHash = hashSessionToken(extracted.token);
   if (await usingPostgresAuth()) {
     await ensurePostgresSchema();
     await getPool().query('DELETE FROM app_sessions WHERE token_hash = $1', [tokenHash]);
@@ -523,9 +599,12 @@ export async function updateSessionUserProfile(
 }
 
 export async function verifySessionUserBearerToken(req: Request): Promise<AuthUserRecord | null> {
-  const rawToken = extractBearerToken(req);
-  if (!rawToken) return null;
-  const tokenHash = hashSessionToken(rawToken);
+  const extracted = extractSessionToken(req);
+  if (!extracted) return null;
+  if (extracted.source === 'cookie' && !isCookieCsrfVerified(req)) {
+    return null;
+  }
+  const tokenHash = hashSessionToken(extracted.token);
 
   try {
     if (await usingPostgresAuth()) {

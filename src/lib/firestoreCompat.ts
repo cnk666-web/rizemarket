@@ -134,7 +134,10 @@ export async function getActiveDbMode(): Promise<DbMode> {
 }
 
 async function buildAuthHeaders(): Promise<Record<string, string>> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'fetch',
+  };
   const token = getAuthToken();
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -147,6 +150,7 @@ async function apiRequest<T>(endpoint: string, body: Record<string, unknown>): P
   const res = await fetch(endpoint, {
     method: 'POST',
     headers,
+    credentials: 'same-origin',
     body: JSON.stringify(body),
   });
   let json: Record<string, unknown> = {};

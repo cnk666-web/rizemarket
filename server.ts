@@ -54,6 +54,7 @@ import {
   loginUser,
   logoutSession,
   registerCustomer,
+  SESSION_COOKIE_NAME,
   toVerifiedAuthUser,
   updateSessionUserProfile,
   verifySessionUserBearerToken,
@@ -664,6 +665,34 @@ function sendDbError(res: Response, err: unknown): void {
   res.status(500).json({ error: 'İşlem sırasında bir sunucu hatası oluştu.', code: 'internal' });
 }
 
+function isHttpsRequest(req: Request): boolean {
+  if (req.secure) return true;
+  const proto = String(req.headers['x-forwarded-proto'] || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  return proto === 'https';
+}
+
+function setSessionCookie(req: Request, res: Response, token: string): void {
+  const maxAgeSec = 7 * 24 * 60 * 60;
+  const base = `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; Max-Age=${maxAgeSec}`;
+  if (isHttpsRequest(req)) {
+    res.setHeader('Set-Cookie', `${base}; Secure; SameSite=None; Partitioned`);
+  } else {
+    res.setHeader('Set-Cookie', `${base}; SameSite=Lax`);
+  }
+}
+
+function clearSessionCookie(req: Request, res: Response): void {
+  const base = `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; Max-Age=0`;
+  if (isHttpsRequest(req)) {
+    res.setHeader('Set-Cookie', `${base}; Secure; SameSite=None; Partitioned`);
+  } else {
+    res.setHeader('Set-Cookie', `${base}; SameSite=Lax`);
+  }
+}
+
 app.get('/api/auth/status', async (_req: Request, res: Response) => {
   try {
     const status = await getAuthStatus(PRIMARY_ADMIN_EMAIL);
@@ -677,6 +706,7 @@ app.post('/api/auth/bootstrap-admin', async (req: Request, res: Response) => {
   try {
     assertAuthRateLimit(req);
     const result = await bootstrapAdmin(PRIMARY_ADMIN_EMAIL, req.body || {});
+    setSessionCookie(req, res, result.token);
     res.status(201).json(result);
   } catch (err) {
     sendDbError(res, err);
@@ -687,6 +717,7 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
   try {
     assertAuthRateLimit(req);
     const result = await registerCustomer(PRIMARY_ADMIN_EMAIL, req.body || {});
+    setSessionCookie(req, res, result.token);
     res.status(201).json(result);
   } catch (err) {
     sendDbError(res, err);
@@ -697,6 +728,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
   try {
     assertAuthRateLimit(req);
     const result = await loginUser(PRIMARY_ADMIN_EMAIL, req.body || {});
+    setSessionCookie(req, res, result.token);
     res.json(result);
   } catch (err) {
     sendDbError(res, err);
@@ -706,6 +738,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 app.post('/api/auth/logout', async (req: Request, res: Response) => {
   try {
     await logoutSession(req);
+    clearSessionCookie(req, res);
     res.json({ ok: true });
   } catch (err) {
     sendDbError(res, err);
@@ -716,6 +749,9 @@ app.get('/api/auth/me', async (req: Request, res: Response) => {
   try {
     const user = await verifySessionUserBearerToken(req);
     if (!user) {
+      if (typeof req.headers.cookie === 'string' && req.headers.cookie.includes(`${SESSION_COOKIE_NAME}=`)) {
+        clearSessionCookie(req, res);
+      }
       res.status(401).json({ error: 'Oturum geçersiz veya süresi dolmuş.', code: 'unauthenticated' });
       return;
     }
