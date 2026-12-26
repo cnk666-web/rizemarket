@@ -1244,8 +1244,12 @@ app.post('/api/admin/delete-image', async (req: Request, res: Response) => {
 });
 
 function getAiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (
+    !apiKey ||
+    apiKey === 'MY_GEMINI_API_KEY' ||
+    apiKey === 'YOUR_GEMINI_API_KEY'
+  ) {
     throw new Error('GEMINI_API_KEY is not configured on the server.');
   }
   return new GoogleGenAI({
@@ -1254,23 +1258,309 @@ function getAiClient(): GoogleGenAI {
   });
 }
 
-function handleApiError(res: Response, error: unknown, fallbackMessage: string) {
-  const message = error instanceof Error ? error.message : String(error);
-  console.error('[AI Route Error]:', message);
+interface ExtractedAiErrorInfo {
+  statusCode: number | null;
+  upstreamStatus: string;
+  reason: string;
+  detail: string;
+  combinedText: string;
+}
 
-  if (message.includes('GEMINI_API_KEY is not configured')) {
+function extractAiErrorInfo(error: unknown): ExtractedAiErrorInfo {
+  const errObj =
+    error && typeof error === 'object' ? (error as Record<string, unknown>) : {};
+  const rawMessage = error instanceof Error ? error.message : String(error ?? '');
+  const statusCodeCandidate = errObj.statusCode ?? errObj.status;
+  let statusCode =
+    typeof statusCodeCandidate === 'number' && Number.isFinite(statusCodeCandidate)
+      ? statusCodeCandidate
+      : null;
+
+  let bodyText = '';
+  if (typeof errObj.body === 'string') {
+    bodyText = errObj.body;
+  } else if (errObj.body && typeof errObj.body === 'object') {
+    try {
+      bodyText = JSON.stringify(errObj.body);
+    } catch {
+      bodyText = '';
+    }
+  }
+
+  let upstreamStatus = '';
+  let reason = '';
+  let detail = '';
+
+  if (bodyText) {
+    try {
+      const parsed = JSON.parse(bodyText) as {
+        error?: {
+          code?: unknown;
+          message?: unknown;
+          status?: unknown;
+          details?: Array<{ reason?: unknown; message?: unknown }>;
+        };
+      };
+      const inner = parsed?.error;
+      if (inner) {
+        if (statusCode === null && typeof inner.code === 'number') {
+          statusCode = inner.code;
+        }
+        if (typeof inner.status === 'string') {
+          upstreamStatus = inner.status;
+        }
+        if (typeof inner.message === 'string') {
+          detail = inner.message;
+        }
+        if (Array.isArray(inner.details)) {
+          for (const d of inner.details) {
+            if (typeof d?.reason === 'string' && !reason) {
+              reason = d.reason;
+            }
+            if (typeof d?.message === 'string' && !detail) {
+              detail = d.message;
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore non-JSON body
+    }
+  }
+
+  const causeText =
+    errObj.cause instanceof Error
+      ? errObj.cause.message
+      : typeof errObj.cause === 'string'
+        ? errObj.cause
+        : '';
+
+  const combinedText = [
+    rawMessage,
+    bodyText,
+    upstreamStatus,
+    reason,
+    detail,
+    causeText,
+  ]
+    .filter(Boolean)
+    .join(' | ');
+
+  return {
+    statusCode,
+    upstreamStatus,
+    reason,
+    detail: detail || rawMessage,
+    combinedText,
+  };
+}
+
+function isRetryableAiError(error: unknown): boolean {
+  const info = extractAiErrorInfo(error);
+  const text = info.combinedText.toUpperCase();
+  if (
+    text.includes('API_KEY_INVALID') ||
+    text.includes('API KEY NOT VALID') ||
+    text.includes('PERMISSION_DENIED') ||
+    text.includes('GEMINI_API_KEY IS NOT CONFIGURED')
+  ) {
+    return false;
+  }
+  if (
+    info.statusCode === 429 ||
+    info.statusCode === 500 ||
+    info.statusCode === 502 ||
+    info.statusCode === 503 ||
+    info.statusCode === 504
+  ) {
+    return true;
+  }
+  return (
+    text.includes('RESOURCE_EXHAUSTED') ||
+    text.includes('UNAVAILABLE') ||
+    text.includes('DEADLINE_EXCEEDED') ||
+    text.includes('INTERNAL') ||
+    text.includes('ETIMEDOUT') ||
+    text.includes('ECONNRESET') ||
+    text.includes('EAI_AGAIN') ||
+    text.includes('FETCH FAILED') ||
+    text.includes('AI_INTERACTION_FAILED')
+  );
+}
+
+interface NonStreamingInteractionParams {
+  model: string;
+  input: string | Array<Record<string, unknown>>;
+  store?: boolean;
+  stream?: false;
+  system_instruction?: string;
+  generation_config?: Record<string, unknown>;
+  response_format?: Record<string, unknown>;
+}
+
+type NonStreamingInteractionResult = Extract<
+  Awaited<ReturnType<GoogleGenAI['interactions']['create']>>,
+  { status?: unknown }
+>;
+
+async function createInteractionWithRetry(
+  ai: GoogleGenAI,
+  params: NonStreamingInteractionParams,
+  maxAttempts = 3,
+): Promise<NonStreamingInteractionResult> {
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const interaction = (await ai.interactions.create(
+        params as unknown as Parameters<GoogleGenAI['interactions']['create']>[0],
+      )) as NonStreamingInteractionResult;
+      if (interaction.status === 'failed') {
+        throw new Error('AI_INTERACTION_FAILED');
+      }
+      return interaction;
+    } catch (error) {
+      lastError = error;
+      if (attempt < maxAttempts && isRetryableAiError(error)) {
+        const delayMs = 600 * Math.pow(2, attempt - 1);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError;
+}
+
+function extractInteractionText(interaction: NonStreamingInteractionResult): string {
+  const direct = typeof interaction.output_text === 'string' ? interaction.output_text.trim() : '';
+  if (direct) return direct;
+
+  if (Array.isArray(interaction.steps)) {
+    const chunks: string[] = [];
+    for (const step of interaction.steps) {
+      const s = step as unknown as {
+        type?: string;
+        outputs?: Array<{ type?: string; text?: string }>;
+        content?: Array<{ type?: string; text?: string }>;
+        text?: string;
+      };
+      if (s?.type === 'model_output') {
+        if (typeof s.text === 'string' && s.text.trim()) {
+          chunks.push(s.text.trim());
+        }
+        const items = Array.isArray(s.outputs) ? s.outputs : Array.isArray(s.content) ? s.content : [];
+        for (const item of items) {
+          if (item?.type === 'text' && typeof item.text === 'string') {
+            chunks.push(item.text);
+          }
+        }
+      }
+    }
+    return chunks.join('').trim();
+  }
+
+  return '';
+}
+
+function parseInteractionJson<T extends Record<string, unknown>>(
+  interaction: NonStreamingInteractionResult,
+): T {
+  let raw = extractInteractionText(interaction);
+  if (!raw) {
+    throw new Error('AI_EMPTY_RESPONSE');
+  }
+
+  // Strip optional markdown code fences if the model wrapped the JSON output
+  const fenceMatch = raw.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if (fenceMatch && fenceMatch[1]) {
+    raw = fenceMatch[1].trim();
+  }
+
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    const firstBrace = raw.indexOf('{');
+    const lastBrace = raw.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      try {
+        return JSON.parse(raw.slice(firstBrace, lastBrace + 1)) as T;
+      } catch {
+        // Fall through to invalid JSON error
+      }
+    }
+    throw new Error('AI_INVALID_JSON_RESPONSE');
+  }
+}
+
+function handleApiError(res: Response, error: unknown, fallbackMessage: string) {
+  if (error instanceof DbAccessError || isPgConnectionError(error)) {
+    sendDbError(res, error);
+    return;
+  }
+
+  const info = extractAiErrorInfo(error);
+  console.error('[AI Route Error]:', {
+    statusCode: info.statusCode,
+    upstreamStatus: info.upstreamStatus || undefined,
+    reason: info.reason || undefined,
+    detail: info.detail,
+  });
+
+  const combined = info.combinedText;
+  const upper = combined.toUpperCase();
+
+  if (combined.includes('GEMINI_API_KEY is not configured')) {
     return res.status(503).json({
       error: 'Yapay zeka servisi henüz yapılandırılmadı. Lütfen Settings > Secrets panelinden API anahtarını kontrol edin.',
     });
   }
-  if (message.includes('429') || message.includes('RESOURCE_EXHAUSTED')) {
+  if (
+    info.statusCode === 429 ||
+    upper.includes('RESOURCE_EXHAUSTED') ||
+    combined.includes('429')
+  ) {
     return res.status(429).json({
       error: 'Yapay zeka istek sınırına ulaşıldı. Lütfen biraz bekleyip tekrar deneyin.',
     });
   }
-  if (message.includes('403') || message.includes('PERMISSION_DENIED') || message.includes('API_KEY_INVALID')) {
+  if (
+    info.statusCode === 401 ||
+    info.statusCode === 403 ||
+    upper.includes('PERMISSION_DENIED') ||
+    upper.includes('API_KEY_INVALID') ||
+    upper.includes('API KEY NOT VALID')
+  ) {
     return res.status(403).json({
       error: 'API anahtarı doğrulanamadı. Lütfen Settings > Secrets panelinden anahtarı kontrol edin.',
+    });
+  }
+  if (info.statusCode === 404 || upper.includes('NOT_FOUND')) {
+    return res.status(502).json({
+      error: 'Yapay zeka modeli şu anda kullanılamıyor. Lütfen biraz sonra tekrar deneyin.',
+    });
+  }
+  if (
+    combined.includes('AI_EMPTY_RESPONSE') ||
+    combined.includes('AI_INVALID_JSON_RESPONSE')
+  ) {
+    return res.status(502).json({
+      error: 'Yapay zeka yanıtı beklenen biçimde oluşturulamadı. Lütfen tekrar deneyin.',
+    });
+  }
+  if (
+    info.statusCode === 500 ||
+    info.statusCode === 502 ||
+    info.statusCode === 503 ||
+    info.statusCode === 504 ||
+    upper.includes('UNAVAILABLE') ||
+    upper.includes('DEADLINE_EXCEEDED') ||
+    upper.includes('ETIMEDOUT') ||
+    upper.includes('ECONNRESET') ||
+    upper.includes('FETCH FAILED') ||
+    combined.includes('AI_INTERACTION_FAILED')
+  ) {
+    return res.status(503).json({
+      error: 'Yapay zeka servisi şu anda yoğun veya geçici olarak yanıt vermiyor. Lütfen birkaç saniye sonra tekrar deneyin.',
     });
   }
   return res.status(500).json({ error: fallbackMessage });
@@ -1361,7 +1651,7 @@ app.post('/api/ai/chat', async (req: Request, res: Response) => {
         ? history.map((h) => `${h.role}: ${h.text}`).join('\n')
         : 'Yeni görüşme başlıyor.';
 
-    const interaction = await ai.interactions.create({
+    const interaction = await createInteractionWithRetry(ai, {
       model: MODEL_NAME,
       store: false,
       generation_config: { thinking_level: 'low' },
@@ -1399,12 +1689,11 @@ app.post('/api/ai/chat', async (req: Request, res: Response) => {
       },
     });
 
-    const rawText = interaction.output_text?.trim();
-    if (!rawText) {
-      return res.status(502).json({ error: 'Yapay zekadan boş yanıt alındı.' });
-    }
-
-    const parsed = JSON.parse(rawText);
+    const parsed = parseInteractionJson<{
+      reply?: unknown;
+      recommendedProductIds?: unknown;
+      followUpSuggestions?: unknown;
+    }>(interaction);
     const validIds = new Set(catalog.map((p) => p.id));
     const filteredIds = Array.isArray(parsed.recommendedProductIds)
       ? parsed.recommendedProductIds.filter((id: string) => validIds.has(id)).slice(0, 3)
@@ -1446,7 +1735,7 @@ app.post('/api/ai/search', async (req: Request, res: Response) => {
       })
       .join('\n');
 
-    const interaction = await ai.interactions.create({
+    const interaction = await createInteractionWithRetry(ai, {
       model: MODEL_NAME,
       store: false,
       generation_config: { thinking_level: 'minimal' },
@@ -1485,7 +1774,11 @@ app.post('/api/ai/search', async (req: Request, res: Response) => {
       },
     });
 
-    const parsed = JSON.parse(interaction.output_text?.trim() || '{}');
+    const parsed = parseInteractionJson<{
+      matchedProductIds?: unknown;
+      explanation?: unknown;
+      inferredCategory?: unknown;
+    }>(interaction);
     const validIds = new Set(catalog.map((p) => p.id));
     return res.json({
       matchedProductIds: Array.isArray(parsed.matchedProductIds)
@@ -1534,7 +1827,7 @@ app.post('/api/ai/generate-listing', async (req: Request, res: Response) => {
     }
 
     const ai = getAiClient();
-    const interaction = await ai.interactions.create({
+    const interaction = await createInteractionWithRetry(ai, {
       model: MODEL_NAME,
       store: false,
       generation_config: { thinking_level: 'low' },
@@ -1592,7 +1885,7 @@ app.post('/api/ai/generate-listing', async (req: Request, res: Response) => {
       },
     });
 
-    const parsed = JSON.parse(interaction.output_text?.trim() || '{}');
+    const parsed = parseInteractionJson<Record<string, unknown>>(interaction);
     return res.json(parsed);
   } catch (error) {
     return handleApiError(res, error, 'Ürün içeriği oluşturulurken bir hata oluştu.');
@@ -1609,7 +1902,7 @@ app.post('/api/ai/room-advice', async (req: Request, res: Response) => {
     }
 
     const ai = getAiClient();
-    const interaction = await ai.interactions.create({
+    const interaction = await createInteractionWithRetry(ai, {
       model: MODEL_NAME,
       store: false,
       generation_config: { thinking_level: 'low' },
@@ -1631,7 +1924,7 @@ app.post('/api/ai/room-advice', async (req: Request, res: Response) => {
       },
     });
 
-    const parsed = JSON.parse(interaction.output_text?.trim() || '{}');
+    const parsed = parseInteractionJson<Record<string, unknown>>(interaction);
     return res.json(parsed);
   } catch (error) {
     return handleApiError(res, error, 'Mekan önerisi alınırken bir hata oluştu.');
@@ -1656,7 +1949,7 @@ app.post('/api/ai/insights', async (req: Request, res: Response) => {
       .map((p) => `${p.title} (${p.category}): ${p.price} TL, Stok: ${p.stock}`)
       .join('\n');
 
-    const interaction = await ai.interactions.create({
+    const interaction = await createInteractionWithRetry(ai, {
       model: MODEL_NAME,
       store: false,
       generation_config: { thinking_level: 'low' },
@@ -1688,8 +1981,35 @@ app.post('/api/ai/insights', async (req: Request, res: Response) => {
       },
     });
 
-    const parsed = JSON.parse(interaction.output_text?.trim() || '{}');
-    return res.json(parsed);
+    const parsed = parseInteractionJson<{
+      headline?: unknown;
+      insights?: unknown;
+    }>(interaction);
+    const validPriorities = new Set(['Yüksek', 'Orta', 'Düşük']);
+    const normalizedInsights = Array.isArray(parsed.insights)
+      ? parsed.insights
+          .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+          .map((item) => {
+            const rawPriority = String(item.priority ?? 'Orta');
+            return {
+              title: String(item.title ?? '').trim(),
+              detail: String(item.detail ?? '').trim(),
+              priority: validPriorities.has(rawPriority) ? rawPriority : 'Orta',
+            };
+          })
+          .filter((item) => item.title && item.detail)
+      : [];
+
+    if (normalizedInsights.length === 0) {
+      throw new Error('AI_INVALID_JSON_RESPONSE');
+    }
+
+    return res.json({
+      headline:
+        String(parsed.headline ?? '').trim() ||
+        'Mağaza stok ve sipariş verilerinize göre öncelikli aksiyon özeti.',
+      insights: normalizedInsights,
+    });
   } catch (error) {
     return handleApiError(res, error, 'Mağaza analizi oluşturulurken bir hata oluştu.');
   }

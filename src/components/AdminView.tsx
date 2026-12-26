@@ -2853,18 +2853,25 @@ export function AdminView({
             category: p.category,
             price: p.price,
             stock: p.stock,
-            description: p.description,
-            material: p.material,
-            dimensions: p.dimensions,
           })),
         }),
       });
-      const data = await response.json();
+      const rawText = await response.text();
+      let data: { error?: string; headline?: string; insights?: StoreInsight[] } = {};
+      try {
+        data = rawText ? (JSON.parse(rawText) as typeof data) : {};
+      } catch {
+        data = {};
+      }
       if (!response.ok) {
-        throw new Error(data.error || 'Analiz oluşturulamadı.');
+        throw new Error(data.error || 'Mağaza analizi oluşturulurken bir hata oluştu.');
+      }
+      const nextInsights = Array.isArray(data.insights) ? data.insights : [];
+      if (nextInsights.length === 0) {
+        throw new Error('Yapay zeka analizi boş döndü. Lütfen tekrar deneyin.');
       }
       setInsightsHeadline(String(data.headline || ''));
-      setInsights(Array.isArray(data.insights) ? data.insights : []);
+      setInsights(nextInsights);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Analiz sırasında hata oluştu.');
     } finally {
