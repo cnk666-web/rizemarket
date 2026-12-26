@@ -1478,10 +1478,26 @@ type NonStreamingInteractionResult = Extract<
   { status?: unknown }
 >;
 
-async function createInteractionWithRetry(
+const PRIMARY_MODEL_QUOTA_COOLDOWN_MS = 15 * 60 * 1000;
+let primaryModelQuotaCooldownUntil = 0;
+
+function buildFallbackInteractionParams(
+  params: NonStreamingInteractionParams,
+): NonStreamingInteractionParams {
+  const fallbackConfig = params.generation_config
+    ? { ...params.generation_config, thinking_level: 'minimal' }
+    : undefined;
+  return {
+    ...params,
+    model: FALLBACK_MODEL_NAME,
+    ...(fallbackConfig ? { generation_config: fallbackConfig } : {}),
+  };
+}
+
+async function runSingleAttemptInteraction(
   ai: GoogleGenAI,
   params: NonStreamingInteractionParams,
-  maxAttempts = 2,
+  maxAttempts: number,
 ): Promise<NonStreamingInteractionResult> {
   let lastError: unknown = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -1503,32 +1519,49 @@ async function createInteractionWithRetry(
       break;
     }
   }
+  throw lastError;
+}
+
+async function createInteractionWithRetry(
+  ai: GoogleGenAI,
+  params: NonStreamingInteractionParams,
+  maxAttempts = 2,
+): Promise<NonStreamingInteractionResult> {
+  if (params.model === MODEL_NAME && Date.now() < primaryModelQuotaCooldownUntil) {
+    return runSingleAttemptInteraction(
+      ai,
+      buildFallbackInteractionParams(params),
+      maxAttempts,
+    );
+  }
+
+  let lastError: unknown = null;
+  try {
+    return await runSingleAttemptInteraction(ai, params, maxAttempts);
+  } catch (error) {
+    lastError = error;
+  }
 
   // If primary model hit Free Tier quota or temporary overload, fall back to gemini-3.5-flash-lite
   const lastInfo = extractAiErrorInfo(lastError);
   const lastUpper = lastInfo.combinedText.toUpperCase();
+  const isQuotaError = isQuotaExhaustedError(lastError);
+  if (params.model === MODEL_NAME && isQuotaError) {
+    primaryModelQuotaCooldownUntil = Date.now() + PRIMARY_MODEL_QUOTA_COOLDOWN_MS;
+  }
+
   const canTryFallback =
     params.model === MODEL_NAME &&
-    (isQuotaExhaustedError(lastError) ||
+    (isQuotaError ||
       lastInfo.statusCode === 503 ||
       lastUpper.includes('UNAVAILABLE'));
 
   if (canTryFallback) {
-    const fallbackConfig = params.generation_config
-      ? { ...params.generation_config, thinking_level: 'minimal' }
-      : undefined;
-    const fallbackParams: NonStreamingInteractionParams = {
-      ...params,
-      model: FALLBACK_MODEL_NAME,
-      ...(fallbackConfig ? { generation_config: fallbackConfig } : {}),
-    };
-    const fallbackInteraction = (await ai.interactions.create(
-      fallbackParams as unknown as Parameters<GoogleGenAI['interactions']['create']>[0],
-    )) as NonStreamingInteractionResult;
-    if (fallbackInteraction.status === 'failed') {
-      throw new Error('AI_INTERACTION_FAILED');
-    }
-    return fallbackInteraction;
+    return runSingleAttemptInteraction(
+      ai,
+      buildFallbackInteractionParams(params),
+      maxAttempts,
+    );
   }
 
   throw lastError;
@@ -1614,7 +1647,7 @@ function handleApiError(res: Response, error: unknown, fallbackMessage: string) 
 
   if (combined.includes('GEMINI_API_KEY is not configured')) {
     return res.status(503).json({
-      error: 'Yapay zeka servisi henüz yapılandırılmadı. Lütfen Settings > Secrets panelinden API anahtarını kontrol edin.',
+      error: 'Yapay zeka servisi henüz yapılandırılmadı. Lütfen Settings > Secrets panelinden projeye bağlı API anahtarını kontrol edin.',
     });
   }
   if (
@@ -1625,19 +1658,23 @@ function handleApiError(res: Response, error: unknown, fallbackMessage: string) 
   ) {
     return res.status(429).json({
       error:
-        'Yapay zeka günlük/dakikalık istek kotası doldu. Lütfen biraz bekleyin veya Settings > Secrets panelinden ücretli/yüksek kotalı bir API anahtarı seçin.',
+        'Yapay zeka günlük veya dakikalık istek kotası doldu. Lütfen kısa süre sonra tekrar deneyin veya Settings > Secrets panelinden faturalandırması etkin bir API anahtarı seçin.',
     });
   }
   const errorTag = info.reason || info.upstreamStatus || (info.statusCode ? `HTTP_${info.statusCode}` : '');
   const tagSuffix = errorTag ? ` (${errorTag})` : '';
 
+  if (upper.includes('ACCESS_TOKEN_TYPE_UNSUPPORTED')) {
+    return res.status(403).json({
+      error: `API kimlik bilgisi Gemini API tarafından desteklenmiyor${tagSuffix}. Lütfen Google Cloud projenizde Generative Language API erişimini ve Settings > Secrets panelindeki bağlı Gemini API anahtarını yenileyip sayfayı tekrar yükleyin.`,
+    });
+  }
   if (
     upper.includes('API_KEY_INVALID') ||
-    upper.includes('API KEY NOT VALID') ||
-    upper.includes('ACCESS_TOKEN_TYPE_UNSUPPORTED')
+    upper.includes('API KEY NOT VALID')
   ) {
     return res.status(403).json({
-      error: `API anahtarı doğrulanamadı${tagSuffix}. Lütfen Settings > Secrets panelinde geçerli GEMINI_API_KEY anahtarının tırnaksız ve boşluksuz kaydedildiğini kontrol edin.`,
+      error: `API anahtarı doğrulanamadı${tagSuffix}. Lütfen Settings > Secrets panelinden projeye bağlı geçerli bir Gemini API anahtarının seçili olduğunu kontrol edin.`,
     });
   }
   if (
@@ -1647,7 +1684,7 @@ function handleApiError(res: Response, error: unknown, fallbackMessage: string) 
     upper.includes('UNAUTHENTICATED')
   ) {
     return res.status(403).json({
-      error: `API anahtarı veya yetkisi doğrulanamadı${tagSuffix}. Lütfen Settings > Secrets panelinde GEMINI_API_KEY değerini kontrol edip sayfayı yenileyin.`,
+      error: `API anahtarı veya yetkisi doğrulanamadı${tagSuffix}. Lütfen Settings > Secrets panelindeki bağlı Gemini API anahtarını kontrol edip sayfayı yenileyin.`,
     });
   }
   if (info.statusCode === 404 || upper.includes('NOT_FOUND')) {
