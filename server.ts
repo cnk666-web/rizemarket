@@ -1280,12 +1280,24 @@ app.post('/api/admin/delete-image', async (req: Request, res: Response) => {
 });
 
 function getAiClient(): GoogleGenAI {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (
-    !apiKey ||
-    apiKey === 'MY_GEMINI_API_KEY' ||
-    apiKey === 'YOUR_GEMINI_API_KEY'
-  ) {
+  const candidates = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+    process.env.API_KEY,
+  ];
+  let apiKey = '';
+  for (const candidate of candidates) {
+    const cleaned = (candidate || '').trim().replace(/^["']+|["']+$/g, '').trim();
+    if (
+      cleaned &&
+      cleaned !== 'MY_GEMINI_API_KEY' &&
+      cleaned !== 'YOUR_GEMINI_API_KEY'
+    ) {
+      apiKey = cleaned;
+      break;
+    }
+  }
+  if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not configured on the server.');
   }
   return new GoogleGenAI({
@@ -1559,15 +1571,24 @@ function handleApiError(res: Response, error: unknown, fallbackMessage: string) 
       error: 'Yapay zeka istek sınırına ulaşıldı. Lütfen biraz bekleyip tekrar deneyin.',
     });
   }
+  const errorTag = info.reason || info.upstreamStatus || (info.statusCode ? `HTTP_${info.statusCode}` : '');
+  const tagSuffix = errorTag ? ` (${errorTag})` : '';
+
   if (
-    info.statusCode === 401 ||
-    info.statusCode === 403 ||
-    upper.includes('PERMISSION_DENIED') ||
     upper.includes('API_KEY_INVALID') ||
     upper.includes('API KEY NOT VALID')
   ) {
     return res.status(403).json({
-      error: 'API anahtarı doğrulanamadı. Lütfen Settings > Secrets panelinden anahtarı kontrol edin.',
+      error: `API anahtarı doğrulanamadı${tagSuffix}. Lütfen Settings > Secrets panelinden anahtarı kontrol edin.`,
+    });
+  }
+  if (
+    info.statusCode === 401 ||
+    info.statusCode === 403 ||
+    upper.includes('PERMISSION_DENIED')
+  ) {
+    return res.status(403).json({
+      error: `API anahtarı veya yetkisi doğrulanamadı${tagSuffix}. Lütfen Settings > Secrets panelinde GEMINI_API_KEY değerini tırnaksız ve boşluksuz şekilde kaydedip sayfayı yenileyin.`,
     });
   }
   if (info.statusCode === 404 || upper.includes('NOT_FOUND')) {
