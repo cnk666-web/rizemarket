@@ -708,7 +708,7 @@ export function ProductDetailView({
               <div
                 className={`relative w-full rounded-xl overflow-hidden group select-none touch-pan-y ${
                   isRizespor
-                    ? 'bg-[#FFFFFF] keep-light rizespor-photo-frame'
+                    ? 'bg-[#FFFFFF] rizespor-photo-frame'
                     : 'border border-[#E2E8F0] bg-[#F8FAFC]'
                 }`}
                 onPointerDown={handleGalleryPointerDown}
@@ -781,7 +781,7 @@ export function ProductDetailView({
                         setActiveImageIndex((idx) => (idx - 1 + gallery.length) % gallery.length);
                       }}
                       aria-label="Önceki görsel"
-                      className="absolute left-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[#FFFFFF]/92 keep-light border border-[#E2E8F0] text-[#0F172A] keep-light shadow-xs flex items-center justify-center hover:bg-[#FFFFFF] transition-all cursor-pointer active:scale-95"
+                      className="absolute left-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[#FFFFFF]/92 border border-[#E2E8F0] text-[#0F172A] shadow-xs flex items-center justify-center hover:bg-[#FFFFFF] transition-all cursor-pointer active:scale-95"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
@@ -793,7 +793,7 @@ export function ProductDetailView({
                         setActiveImageIndex((idx) => (idx + 1) % gallery.length);
                       }}
                       aria-label="Sonraki görsel"
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[#FFFFFF]/92 keep-light border border-[#E2E8F0] text-[#0F172A] keep-light shadow-xs flex items-center justify-center hover:bg-[#FFFFFF] transition-all cursor-pointer active:scale-95"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[#FFFFFF]/92 border border-[#E2E8F0] text-[#0F172A] shadow-xs flex items-center justify-center hover:bg-[#FFFFFF] transition-all cursor-pointer active:scale-95"
                     >
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
@@ -812,7 +812,7 @@ export function ProductDetailView({
                     setZoomOpen(true);
                   }}
                   aria-label="Görseli tam ekran görüntüle"
-                  className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FFFFFF]/92 keep-light border border-[#E2E8F0] text-[10px] font-medium text-[#0F172A] keep-light hover:bg-[#FFFFFF] transition-colors cursor-pointer"
+                  className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FFFFFF]/92 border border-[#E2E8F0] text-[10px] font-medium text-[#0F172A] hover:bg-[#FFFFFF] transition-colors cursor-pointer"
                 >
                   <ZoomIn className="w-3 h-3" />
                   <span>Büyüt</span>
@@ -832,7 +832,7 @@ export function ProductDetailView({
                       onClick={() => setActiveImageIndex(idx)}
                       aria-label={slide.label}
                       aria-current={isSelected ? 'true' : undefined}
-                      className={`aspect-square rounded-md overflow-hidden border bg-[#FFFFFF] keep-light transition-all cursor-pointer ${
+                      className={`aspect-square rounded-md overflow-hidden border bg-[#FFFFFF] transition-all cursor-pointer ${
                         isSelected
                           ? isRizespor
                             ? 'border-[#86EFAC] ring-2 ring-[#86EFAC]/55 opacity-100'
@@ -1028,7 +1028,7 @@ export function ProductDetailView({
                         >
                           {formatTRY(activeCompareAtPrice)}
                         </span>
-                        <span className="text-xs font-semibold tabular-nums text-[#16A34A] dark:text-[#4ADE80]">
+                        <span className="text-xs font-semibold tabular-nums text-[#16A34A]">
                           %{discountPct} indirim
                         </span>
                       </>
@@ -1263,7 +1263,7 @@ export function ProductDetailView({
                         className={`h-11 px-3.5 rounded-xl border text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 ${
                           isRizespor
                             ? 'border-[#FCA5A5]/55 bg-[#DC2626]/25 text-white hover:bg-[#DC2626] hover:border-[#FCA5A5] focus-visible:ring-[#FCA5A5]'
-                            : 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-[#FFFFFF] dark:border-[#7F1D1D]/75 dark:bg-[#2A1416] dark:text-[#FCA5A5] dark:hover:bg-[#DC2626] dark:hover:border-[#DC2626] dark:hover:text-[#FFFFFF] focus-visible:ring-[#DC2626]/40'
+                            : 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-[#FFFFFF] focus-visible:ring-[#DC2626]/40'
                         }`}
                       >
                         <Trash2 className="w-3.5 h-3.5 shrink-0" />
@@ -1277,7 +1277,7 @@ export function ProductDetailView({
                         className={`group h-11 px-3.5 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 ${
                           isRizespor
                             ? 'rizespor-btn-jersey focus-visible:ring-[#86EFAC]'
-                            : 'btn-outline-accent focus-visible:ring-[#EA580C]/40 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1C1C1C]'
+                            : 'btn-outline-accent focus-visible:ring-[#EA580C]/40 focus-visible:ring-offset-2'
                         }`}
                       >
                         <span>Stoktaki Seçeneğe Geç</span>
@@ -1324,7 +1324,7 @@ export function ProductDetailView({
                         inCartVariantQty > 0
                           ? isRizespor
                             ? 'border-[#86EFAC]/75 bg-[#00944E]/38 text-white backdrop-blur-xs'
-                            : 'border-[#86EFAC] bg-[#F0FDF4] dark:border-[#166534] dark:bg-[#0F2418]'
+                            : 'border-[#86EFAC] bg-[#F0FDF4]'
                           : isRizespor
                             ? 'border-white/28 bg-white/10 text-white backdrop-blur-xs'
                             : 'border-[#CBD5E1] bg-[#FFFFFF]'
@@ -1370,10 +1370,10 @@ export function ProductDetailView({
                           inCartVariantQty > 0
                             ? isRizespor
                               ? 'text-white hover:bg-white/18 active:bg-white/25 focus-visible:ring-[#86EFAC]/50'
-                              : 'text-[#15803D] hover:bg-[#DCFCE7] active:bg-[#BBF7D0] dark:text-[#86EFAC] dark:hover:bg-[#143322] dark:active:bg-[#19402B] focus-visible:ring-[#16A34A]/40'
+                              : 'text-[#15803D] hover:bg-[#DCFCE7] active:bg-[#BBF7D0] focus-visible:ring-[#16A34A]/40'
                             : isRizespor
                               ? 'text-white/90 hover:text-white hover:bg-white/15 active:bg-white/22 focus-visible:ring-[#86EFAC]/50'
-                              : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] active:bg-[#F1F5F9] dark:active:bg-[#2E2E2E] focus-visible:ring-[#EA580C]/40'
+                              : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] active:bg-[#F1F5F9] focus-visible:ring-[#EA580C]/40'
                         }`}
                       >
                         <Minus className="w-3.5 h-3.5 stroke-[2.25]" />
@@ -1385,7 +1385,7 @@ export function ProductDetailView({
                           inCartVariantQty > 0
                             ? isRizespor
                               ? 'bg-[#86EFAC]/35'
-                              : 'bg-[#BBF7D0] dark:bg-[#166534]/80'
+                              : 'bg-[#BBF7D0]'
                             : isRizespor
                               ? 'bg-white/25'
                               : 'bg-[#E2E8F0]'
@@ -1398,7 +1398,7 @@ export function ProductDetailView({
                           inCartVariantQty > 0
                             ? isRizespor
                               ? 'text-white'
-                              : 'text-[#15803D] dark:text-[#86EFAC]'
+                              : 'text-[#15803D]'
                             : isRizespor
                               ? 'text-white'
                               : 'text-[#0F172A]'
@@ -1413,7 +1413,7 @@ export function ProductDetailView({
                           inCartVariantQty > 0
                             ? isRizespor
                               ? 'bg-[#86EFAC]/35'
-                              : 'bg-[#BBF7D0] dark:bg-[#166534]/80'
+                              : 'bg-[#BBF7D0]'
                             : isRizespor
                               ? 'bg-white/25'
                               : 'bg-[#E2E8F0]'
@@ -1454,10 +1454,10 @@ export function ProductDetailView({
                           inCartVariantQty > 0
                             ? isRizespor
                               ? 'text-white hover:bg-white/18 active:bg-white/25 focus-visible:ring-[#86EFAC]/50'
-                              : 'text-[#15803D] hover:bg-[#DCFCE7] active:bg-[#BBF7D0] dark:text-[#86EFAC] dark:hover:bg-[#143322] dark:active:bg-[#19402B] focus-visible:ring-[#16A34A]/40'
+                              : 'text-[#15803D] hover:bg-[#DCFCE7] active:bg-[#BBF7D0] focus-visible:ring-[#16A34A]/40'
                             : isRizespor
                               ? 'text-white/90 hover:text-white hover:bg-white/15 active:bg-white/22 focus-visible:ring-[#86EFAC]/50'
-                              : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] active:bg-[#F1F5F9] dark:active:bg-[#2E2E2E] focus-visible:ring-[#EA580C]/40'
+                              : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] active:bg-[#F1F5F9] focus-visible:ring-[#EA580C]/40'
                         }`}
                       >
                         <Plus className="w-3.5 h-3.5 stroke-[2.25]" />
@@ -1476,7 +1476,7 @@ export function ProductDetailView({
                         className={`group col-span-2 @[470px]:col-span-1 h-11 px-4 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0 focus-visible:outline-none focus-visible:ring-2 ${
                           isRizespor
                             ? 'rizespor-btn-jersey-active focus-visible:ring-[#86EFAC]'
-                            : 'rounded-xl bg-[#16A34A] hover:bg-[#15803D] active:scale-[0.985] text-[#FFFFFF] border border-[#15803D] shadow-[0_1px_2px_rgba(15,23,42,0.12),0_4px_12px_-3px_rgba(22,163,74,0.34),inset_0_1px_0_rgba(255,255,255,0.22)] transition-all duration-150 cursor-pointer focus-visible:ring-[#16A34A]/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1C1C1C]'
+                            : 'rounded-xl bg-[#16A34A] hover:bg-[#15803D] active:scale-[0.985] text-[#FFFFFF] border border-[#15803D] shadow-[0_1px_2px_rgba(15,23,42,0.12),0_4px_12px_-3px_rgba(22,163,74,0.34),inset_0_1px_0_rgba(255,255,255,0.22)] transition-all duration-150 cursor-pointer focus-visible:ring-[#16A34A]/50 focus-visible:ring-offset-2'
                         }`}
                       >
                         <Check className="w-4 h-4 shrink-0 stroke-[2.5]" />
@@ -1504,7 +1504,7 @@ export function ProductDetailView({
                         className={`col-span-2 @[470px]:col-span-1 h-11 px-4 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0 focus-visible:outline-none focus-visible:ring-2 ${
                           isRizespor
                             ? 'rizespor-btn-jersey focus-visible:ring-[#86EFAC]'
-                            : 'btn-primary focus-visible:ring-[#EA580C]/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1C1C1C]'
+                            : 'btn-primary focus-visible:ring-[#EA580C]/50 focus-visible:ring-offset-2'
                         }`}
                       >
                         <ShoppingBag className="w-4 h-4 shrink-0" />
@@ -1526,7 +1526,7 @@ export function ProductDetailView({
                         className={`col-span-2 @[470px]:col-span-1 h-11 px-3.5 rounded-xl border text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 ${
                           isRizespor
                             ? 'border-[#FCA5A5]/55 bg-[#DC2626]/22 text-white hover:bg-[#DC2626] hover:border-[#FCA5A5] focus-visible:ring-[#FCA5A5]'
-                            : 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-[#FFFFFF] dark:border-[#7F1D1D]/75 dark:bg-[#2A1416] dark:text-[#FCA5A5] dark:hover:bg-[#DC2626] dark:hover:border-[#DC2626] dark:hover:text-[#FFFFFF] focus-visible:ring-[#DC2626]/40'
+                            : 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-[#FFFFFF] focus-visible:ring-[#DC2626]/40'
                         }`}
                       >
                         <Trash2 className="w-3.5 h-3.5 shrink-0" />
@@ -1545,7 +1545,7 @@ export function ProductDetailView({
                         className={`group col-span-2 @[470px]:col-span-1 h-11 px-4 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 ${
                           isRizespor
                             ? 'rizespor-btn-jersey-ghost focus-visible:ring-[#86EFAC]'
-                            : 'btn-outline-accent focus-visible:ring-[#EA580C]/40 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1C1C1C]'
+                            : 'btn-outline-accent focus-visible:ring-[#EA580C]/40 focus-visible:ring-offset-2'
                         }`}
                       >
                         <span>Hemen Al</span>
@@ -1756,14 +1756,14 @@ export function ProductDetailView({
         id="product-reviews"
         aria-labelledby="product-reviews-heading"
         className={`rounded-2xl border bg-[#FFFFFF] overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)] ${
-          isRizespor ? 'border-[#00703C]/30 dark:border-[#34D399]/25' : 'border-[#E2E8F0]'
+          isRizespor ? 'border-[#00703C]/30' : 'border-[#E2E8F0]'
         }`}
       >
         <div
           className={
             isRizespor
               ? 'rizespor-jersey-surface border-b border-white/15'
-              : 'flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#FFF7ED]/60 dark:bg-[#242424] px-5 sm:px-7 py-4'
+              : 'flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#FFF7ED]/60 px-5 sm:px-7 py-4'
           }
         >
           <div
@@ -1821,7 +1821,7 @@ export function ProductDetailView({
       <section
         id="product-details-tabs"
         className={`rounded-2xl border bg-[#FFFFFF] overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)] ${
-          isRizespor ? 'border-[#00703C]/30 dark:border-[#34D399]/25' : 'border-[#E2E8F0]'
+          isRizespor ? 'border-[#00703C]/30' : 'border-[#E2E8F0]'
         }`}
       >
         <div
@@ -1860,7 +1860,7 @@ export function ProductDetailView({
                   className={`inline-flex items-center gap-1.5 px-4 py-3 text-xs sm:text-sm font-medium whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                     isRizespor
                       ? active
-                        ? 'border-[#86EFAC] text-[#00592E] dark:text-[#86EFAC] bg-[#FFFFFF] dark:bg-[#1C1C1C] rounded-t-lg font-semibold'
+                        ? 'border-[#86EFAC] text-[#00592E] bg-[#FFFFFF] rounded-t-lg font-semibold'
                         : 'border-transparent text-white/80 hover:text-white'
                       : active
                         ? 'border-[#EA580C] text-[#EA580C] bg-[#FFFFFF] rounded-t-lg font-semibold'
@@ -1965,7 +1965,7 @@ export function ProductDetailView({
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-1.5">
                 <Truck
                   className={`w-5 h-5 ${
-                    isRizespor ? 'text-[#00703C] dark:text-[#6EE7B7]' : 'text-[#EA580C]'
+                    isRizespor ? 'text-[#00703C]' : 'text-[#EA580C]'
                   }`}
                 />
                 <p className="text-sm font-semibold text-[#0F172A]">Ücretsiz Kargo Fırsatı</p>
@@ -1977,7 +1977,7 @@ export function ProductDetailView({
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-1.5">
                 <PackageCheck
                   className={`w-5 h-5 ${
-                    isRizespor ? 'text-[#004B9B] dark:text-[#60A5FA]' : 'text-[#EA580C]'
+                    isRizespor ? 'text-[#004B9B]' : 'text-[#EA580C]'
                   }`}
                 />
                 <p className="text-sm font-semibold text-[#0F172A]">{guide.assuranceTitle}</p>
@@ -1989,7 +1989,7 @@ export function ProductDetailView({
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-1.5">
                 <ShieldCheck
                   className={`w-5 h-5 ${
-                    isRizespor ? 'text-[#00703C] dark:text-[#6EE7B7]' : 'text-[#EA580C]'
+                    isRizespor ? 'text-[#00703C]' : 'text-[#EA580C]'
                   }`}
                 />
                 <p className="text-sm font-semibold text-[#0F172A]">Hasar & Memnuniyet Güvencesi</p>
@@ -2022,7 +2022,7 @@ export function ProductDetailView({
                     onClick={() => handleAskAdvice(prompt)}
                     className={`px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-xs font-medium text-[#0F172A] transition-colors cursor-pointer ${
                       isRizespor
-                        ? 'hover:border-[#00703C] hover:text-[#006635] dark:hover:text-[#86EFAC] hover:bg-[#00703C]/10'
+                        ? 'hover:border-[#00703C] hover:text-[#006635] hover:bg-[#00703C]/10'
                         : 'hover:border-[#EA580C] hover:text-[#EA580C] hover:bg-[#FFF7ED]'
                     }`}
                   >
@@ -2071,7 +2071,7 @@ export function ProductDetailView({
                   <div>
                     <p
                       className={`text-xs font-semibold mb-1 ${
-                        isRizespor ? 'text-[#00703C] dark:text-[#6EE7B7]' : 'text-[#EA580C]'
+                        isRizespor ? 'text-[#00703C]' : 'text-[#EA580C]'
                       }`}
                     >
                       Sunum & Kullanım
@@ -2081,7 +2081,7 @@ export function ProductDetailView({
                   <div className="pt-2 border-t border-[#E2E8F0]">
                     <p
                       className={`text-xs font-semibold mb-1 ${
-                        isRizespor ? 'text-[#004B9B] dark:text-[#60A5FA]' : 'text-[#EA580C]'
+                        isRizespor ? 'text-[#004B9B]' : 'text-[#EA580C]'
                       }`}
                     >
                       Saklama & Bakım
@@ -2095,7 +2095,7 @@ export function ProductDetailView({
                       </p>
                       <p
                         className={`font-medium text-xs sm:text-sm ${
-                          isRizespor ? 'text-[#00703C] dark:text-[#86EFAC]' : 'text-[#EA580C]'
+                          isRizespor ? 'text-[#00703C]' : 'text-[#EA580C]'
                         }`}
                       >
                         {advice.pairingSuggestions.join(' · ')}
@@ -2125,7 +2125,7 @@ export function ProductDetailView({
               type="button"
               onClick={onBackToStore}
               className={`text-xs font-medium hover:underline whitespace-nowrap shrink-0 cursor-pointer ${
-                isRizespor ? 'text-[#00703C] dark:text-[#86EFAC]' : 'text-[#EA580C]'
+                isRizespor ? 'text-[#00703C]' : 'text-[#EA580C]'
               }`}
             >
               Tüm Ürünler →
@@ -2149,7 +2149,7 @@ export function ProductDetailView({
                     className="group rizespor-card-unified border rounded-xl flex flex-col min-w-0 transition-transform duration-200 hover:-translate-y-0.5"
                   >
                     <div className="p-2.5">
-                      <div className="relative rounded-lg overflow-hidden bg-[#FFFFFF] keep-light rizespor-photo-frame">
+                      <div className="relative rounded-lg overflow-hidden bg-[#FFFFFF] rizespor-photo-frame">
                         <button
                           type="button"
                           onClick={() => onSelectProduct(item)}

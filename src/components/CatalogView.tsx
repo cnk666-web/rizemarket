@@ -101,7 +101,7 @@ function renderDeliverySignal(
           onDarkJersey
             ? 'text-[#86EFAC]'
             : isRizespor
-              ? 'text-[#006B38] dark:text-[#6EE7B7]'
+              ? 'text-[#006B38]'
               : 'text-[#EA580C]'
         }`}
       >
@@ -155,7 +155,7 @@ function renderDeliverySignal(
           onDarkJersey
             ? 'text-[#93C5FD]'
             : isRizespor
-              ? 'text-[#004B9B] dark:text-[#60A5FA]'
+              ? 'text-[#004B9B]'
               : 'text-[#64748B]'
         }`}
       />
@@ -201,7 +201,7 @@ function CatalogGridCard({
       <article className="group rizespor-card-unified border rounded-xl flex flex-col min-w-0">
         {/* Seamless Woven Çaykur Rizespor Çubuklu Jersey Photo Stage */}
         <div className="p-2.5 sm:p-3">
-          <div className="relative rounded-lg overflow-hidden bg-[#FFFFFF] keep-light rizespor-photo-frame">
+          <div className="relative rounded-lg overflow-hidden bg-[#FFFFFF] rizespor-photo-frame">
             <button
               type="button"
               onClick={() => onSelectProduct(product)}
@@ -234,8 +234,8 @@ function CatalogGridCard({
               aria-pressed={wishlisted}
               className={`rizespor-heart-btn absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer active:scale-90 ${
                 wishlisted
-                  ? 'text-[#00703C] dark:text-[#4ADE80]'
-                  : 'text-[#334155] dark:text-[#E2E8F0] hover:text-[#004B9B] dark:hover:text-[#60A5FA]'
+                  ? 'text-[#00703C]'
+                  : 'text-[#334155] hover:text-[#004B9B]'
               }`}
             >
               <Heart className={`w-3.5 h-3.5 ${wishlisted ? 'fill-current' : ''}`} />
@@ -564,7 +564,7 @@ function CatalogGridCard({
                 onClick={() => onRemoveFromCart(product)}
                 aria-label={`${product.title} ürününü sepetten kaldır`}
                 title="Sepetten kaldır"
-                className="w-8 sm:w-9 shrink-0 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-white dark:border-[#7F1D1D]/70 dark:bg-[#2A1416] dark:text-[#FCA5A5] dark:hover:bg-[#DC2626] dark:hover:border-[#DC2626] dark:hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer active:scale-95"
+                className="w-8 sm:w-9 shrink-0 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer active:scale-95"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -651,7 +651,7 @@ function CatalogListRow({
       <article className="group rizespor-card-unified border rounded-xl flex flex-col sm:flex-row min-w-0">
         {/* Left Seamless Woven Çubuklu Jersey Photo Stage */}
         <div className="p-3 sm:p-3.5 sm:w-[172px] shrink-0 flex items-center justify-center">
-          <div className="relative w-full rounded-lg overflow-hidden bg-[#FFFFFF] keep-light rizespor-photo-frame">
+          <div className="relative w-full rounded-lg overflow-hidden bg-[#FFFFFF] rizespor-photo-frame">
             <button
               type="button"
               onClick={() => onSelectProduct(product)}
@@ -985,7 +985,7 @@ function CatalogListRow({
                 onClick={() => onRemoveFromCart(product)}
                 aria-label={`${product.title} ürününü sepetten kaldır`}
                 title="Sepetten kaldır"
-                className="w-9 shrink-0 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-white dark:border-[#7F1D1D]/70 dark:bg-[#2A1416] dark:text-[#FCA5A5] dark:hover:bg-[#DC2626] dark:hover:border-[#DC2626] dark:hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer active:scale-95"
+                className="w-9 shrink-0 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer active:scale-95"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -1351,7 +1351,7 @@ export function CatalogView({
                     className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
                       isActive
                         ? category === 'Rizespor' || isRizesporCatalog
-                          ? 'bg-[#00703C]/12 dark:bg-[#00703C]/25 text-[#006635] dark:text-[#86EFAC] font-semibold'
+                          ? 'bg-[#00703C]/12 text-[#006635] font-semibold'
                           : 'bg-[#FFF7ED] text-[#EA580C] font-semibold'
                         : 'text-[#334155] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
                     }`}
@@ -1361,7 +1361,7 @@ export function CatalogView({
                       className={`text-[11px] tabular-nums shrink-0 ${
                         isActive
                           ? category === 'Rizespor' || isRizesporCatalog
-                            ? 'text-[#006635] dark:text-[#86EFAC]'
+                            ? 'text-[#006635]'
                             : 'text-[#EA580C]'
                           : 'text-[#64748B]'
                       }`}
@@ -1452,7 +1452,7 @@ export function CatalogView({
                     className={`w-full text-left px-2 py-1.5 rounded-md tabular-nums transition-colors cursor-pointer ${
                       isSelected
                         ? isRizesporCatalog
-                          ? 'bg-[#00703C]/12 dark:bg-[#00703C]/25 text-[#006635] dark:text-[#86EFAC] font-semibold'
+                          ? 'bg-[#00703C]/12 text-[#006635] font-semibold'
                           : 'bg-[#FFF7ED] text-[#EA580C] font-semibold'
                         : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
                     }`}
@@ -1496,7 +1496,7 @@ export function CatalogView({
                   className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md text-left transition-colors cursor-pointer ${
                     active
                       ? isRizesporCatalog
-                        ? 'bg-[#00703C]/12 dark:bg-[#00703C]/25 text-[#006635] dark:text-[#86EFAC] font-semibold'
+                        ? 'bg-[#00703C]/12 text-[#006635] font-semibold'
                         : 'bg-[#FFF7ED] text-[#EA580C] font-semibold'
                       : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
                   }`}
@@ -1505,7 +1505,7 @@ export function CatalogView({
                     <Star
                       className={`w-3.5 h-3.5 shrink-0 ${
                         isRizesporCatalog
-                          ? 'fill-[#00703C] text-[#00703C] dark:fill-[#4ADE80] dark:text-[#4ADE80]'
+                          ? 'fill-[#00703C] text-[#00703C]'
                           : 'fill-[#EA580C] text-[#EA580C]'
                       }`}
                     />
@@ -1637,7 +1637,7 @@ export function CatalogView({
           aria-label="Ürün filtreleri"
           className={`hidden lg:block sticky top-[84px] rounded-xl border bg-[#FFFFFF] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)] ${
             isRizesporCatalog
-              ? 'border-[#00703C]/30 dark:border-[#34D399]/25'
+              ? 'border-[#00703C]/30'
               : 'border-[#E2E8F0]'
           }`}
         >
@@ -1681,7 +1681,7 @@ export function CatalogView({
           <div
             className={`rounded-xl border bg-[#FFFFFF] shadow-[0_1px_2px_rgba(15,23,42,0.03)] ${
               isRizesporCatalog
-                ? 'border-[#00703C]/30 dark:border-[#34D399]/25'
+                ? 'border-[#00703C]/30'
                 : 'border-[#E2E8F0]'
             }`}
           >
@@ -1726,7 +1726,7 @@ export function CatalogView({
                   {activeFilterCount > 0 && (
                     <span
                       className={`font-semibold tabular-nums ${
-                        isRizesporCatalog ? 'text-[#00703C] dark:text-[#86EFAC]' : 'text-[#EA580C]'
+                        isRizesporCatalog ? 'text-[#00703C]' : 'text-[#EA580C]'
                       }`}
                     >
                       ({activeFilterCount})
@@ -1746,7 +1746,7 @@ export function CatalogView({
                     className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       quickFilterCount > 0 || openDropdown === 'filters'
                         ? isRizesporCatalog
-                          ? 'border-[#00703C]/50 bg-[#00703C]/10 dark:bg-[#00703C]/25 text-[#006635] dark:text-[#86EFAC]'
+                          ? 'border-[#00703C]/50 bg-[#00703C]/10 text-[#006635]'
                           : 'border-[#EA580C]/50 bg-[#FFF7ED] text-[#EA580C]'
                         : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#334155] hover:border-[#CBD5E1] hover:text-[#0F172A]'
                     }`}
@@ -1786,7 +1786,7 @@ export function CatalogView({
                             }}
                             className={`text-[11px] font-medium hover:underline cursor-pointer ${
                               isRizesporCatalog
-                                ? 'text-[#00703C] dark:text-[#86EFAC]'
+                                ? 'text-[#00703C]'
                                 : 'text-[#EA580C]'
                             }`}
                           >
@@ -1889,7 +1889,7 @@ export function CatalogView({
                     className={`w-full sm:w-auto h-9 inline-flex items-center justify-between gap-2 px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       openDropdown === 'sort' || sortMode !== 'smart'
                         ? isRizesporCatalog
-                          ? 'border-[#00703C]/50 bg-[#00703C]/10 dark:bg-[#00703C]/25 text-[#006635] dark:text-[#86EFAC]'
+                          ? 'border-[#00703C]/50 bg-[#00703C]/10 text-[#006635]'
                           : 'border-[#EA580C]/50 bg-[#FFF7ED] text-[#EA580C]'
                         : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] hover:border-[#CBD5E1]'
                     }`}
@@ -1926,7 +1926,7 @@ export function CatalogView({
                             className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-left transition-colors cursor-pointer ${
                               active
                                 ? isRizesporCatalog
-                                  ? 'bg-[#00703C]/12 dark:bg-[#00703C]/25 text-[#006635] dark:text-[#86EFAC] font-semibold'
+                                  ? 'bg-[#00703C]/12 text-[#006635] font-semibold'
                                   : 'bg-[#FFF7ED] text-[#EA580C] font-semibold'
                                 : 'text-[#334155] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
                             }`}
@@ -1954,7 +1954,7 @@ export function CatalogView({
                     className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
                       viewMode === 'grid'
                         ? isRizesporCatalog
-                          ? 'bg-[#FFFFFF] text-[#00703C] dark:text-[#86EFAC] shadow-xs'
+                          ? 'bg-[#FFFFFF] text-[#00703C] shadow-xs'
                           : 'bg-[#FFFFFF] text-[#EA580C] shadow-xs'
                         : 'text-[#64748B] hover:text-[#0F172A]'
                     }`}
@@ -1969,7 +1969,7 @@ export function CatalogView({
                     className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
                       viewMode === 'list'
                         ? isRizesporCatalog
-                          ? 'bg-[#FFFFFF] text-[#00703C] dark:text-[#86EFAC] shadow-xs'
+                          ? 'bg-[#FFFFFF] text-[#00703C] shadow-xs'
                           : 'bg-[#FFFFFF] text-[#EA580C] shadow-xs'
                         : 'text-[#64748B] hover:text-[#0F172A]'
                     }`}
@@ -1990,7 +1990,7 @@ export function CatalogView({
                       onClick={() => onCategoryChange('Tümü')}
                       className={`inline-flex items-center gap-1 transition-colors cursor-pointer ${
                         isRizesporCatalog
-                          ? 'hover:text-[#00703C] dark:hover:text-[#86EFAC]'
+                          ? 'hover:text-[#00703C]'
                           : 'hover:text-[#EA580C]'
                       }`}
                     >
@@ -2009,7 +2009,7 @@ export function CatalogView({
                       }}
                       className={`inline-flex items-center gap-1 tabular-nums transition-colors cursor-pointer ${
                         isRizesporCatalog
-                          ? 'hover:text-[#00703C] dark:hover:text-[#86EFAC]'
+                          ? 'hover:text-[#00703C]'
                           : 'hover:text-[#EA580C]'
                       }`}
                     >
@@ -2026,7 +2026,7 @@ export function CatalogView({
                       onClick={() => setMinRating(null)}
                       className={`inline-flex items-center gap-1 tabular-nums transition-colors cursor-pointer ${
                         isRizesporCatalog
-                          ? 'hover:text-[#00703C] dark:hover:text-[#86EFAC]'
+                          ? 'hover:text-[#00703C]'
                           : 'hover:text-[#EA580C]'
                       }`}
                     >
@@ -2040,7 +2040,7 @@ export function CatalogView({
                       onClick={() => setInStockOnly(false)}
                       className={`inline-flex items-center gap-1 transition-colors cursor-pointer ${
                         isRizesporCatalog
-                          ? 'hover:text-[#00703C] dark:hover:text-[#86EFAC]'
+                          ? 'hover:text-[#00703C]'
                           : 'hover:text-[#EA580C]'
                       }`}
                     >
@@ -2054,7 +2054,7 @@ export function CatalogView({
                       onClick={() => setFreeShippingOnly(false)}
                       className={`inline-flex items-center gap-1 transition-colors cursor-pointer ${
                         isRizesporCatalog
-                          ? 'hover:text-[#00703C] dark:hover:text-[#86EFAC]'
+                          ? 'hover:text-[#00703C]'
                           : 'hover:text-[#EA580C]'
                       }`}
                     >
@@ -2068,7 +2068,7 @@ export function CatalogView({
                       onClick={() => setGeoIndicatedOnly(false)}
                       className={`inline-flex items-center gap-1 transition-colors cursor-pointer ${
                         isRizesporCatalog
-                          ? 'hover:text-[#00703C] dark:hover:text-[#86EFAC]'
+                          ? 'hover:text-[#00703C]'
                           : 'hover:text-[#EA580C]'
                       }`}
                     >
@@ -2082,7 +2082,7 @@ export function CatalogView({
                       onClick={() => setFreshOnly(false)}
                       className={`inline-flex items-center gap-1 transition-colors cursor-pointer ${
                         isRizesporCatalog
-                          ? 'hover:text-[#00703C] dark:hover:text-[#86EFAC]'
+                          ? 'hover:text-[#00703C]'
                           : 'hover:text-[#EA580C]'
                       }`}
                     >
@@ -2096,7 +2096,7 @@ export function CatalogView({
                       onClick={() => setWishlistOnly(false)}
                       className={`inline-flex items-center gap-1 transition-colors cursor-pointer ${
                         isRizesporCatalog
-                          ? 'hover:text-[#00703C] dark:hover:text-[#86EFAC]'
+                          ? 'hover:text-[#00703C]'
                           : 'hover:text-[#EA580C]'
                       }`}
                     >
@@ -2110,7 +2110,7 @@ export function CatalogView({
                       onClick={() => setSearchQuery('')}
                       className={`inline-flex items-center gap-1 transition-colors cursor-pointer ${
                         isRizesporCatalog
-                          ? 'hover:text-[#00703C] dark:hover:text-[#86EFAC]'
+                          ? 'hover:text-[#00703C]'
                           : 'hover:text-[#EA580C]'
                       }`}
                     >
@@ -2125,7 +2125,7 @@ export function CatalogView({
                   onClick={clearAllFilters}
                   className={`text-xs font-medium hover:underline cursor-pointer whitespace-nowrap shrink-0 ${
                     isRizesporCatalog
-                      ? 'text-[#00703C] dark:text-[#86EFAC]'
+                      ? 'text-[#00703C]'
                       : 'text-[#EA580C]'
                   }`}
                 >
@@ -2475,7 +2475,7 @@ export function CatalogView({
                                 onClick={() => onRemoveFromCart(item)}
                                 aria-label={`${item.title} ürününü sepetten kaldır`}
                                 title="Sepetten kaldır"
-                                className="w-9 shrink-0 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-white dark:border-[#7F1D1D]/70 dark:bg-[#2A1416] dark:text-[#FCA5A5] dark:hover:bg-[#DC2626] dark:hover:border-[#DC2626] dark:hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer active:scale-95"
+                                className="w-9 shrink-0 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer active:scale-95"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>

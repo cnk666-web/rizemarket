@@ -97,13 +97,13 @@ function getStatusStepIndex(status: OrderStatus): number {
 function getStatusBadgeClass(status: OrderStatus): string {
   switch (status) {
     case 'Teslim Edildi':
-      return 'bg-[#DCFCE7] text-[#166534] border-[#BBF7D0] dark:bg-[#16A34A]/15 dark:text-[#4ADE80] dark:border-[#16A34A]/35';
+      return 'bg-[#DCFCE7] text-[#166534] border-[#BBF7D0]';
     case 'Kargoda':
-      return 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA] dark:bg-[#FB923C]/15 dark:text-[#FDBA74] dark:border-[#FB923C]/35';
+      return 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]';
     case 'İptal Edildi':
-      return 'bg-[#FEF2F2] text-[#8C2F2F] border-[#FECACA] dark:bg-[#EF4444]/15 dark:text-[#FCA5A5] dark:border-[#EF4444]/35';
+      return 'bg-[#FEF2F2] text-[#8C2F2F] border-[#FECACA]';
     default:
-      return 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A] dark:bg-[#F59E0B]/15 dark:text-[#FCD34D] dark:border-[#F59E0B]/35';
+      return 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]';
   }
 }
 
@@ -447,7 +447,7 @@ export function OrdersView({
         )}
 
         {trackingError && (
-          <div className="rounded-lg border border-[#FECACA] dark:border-[#EF4444]/35 bg-[#FEF2F2] dark:bg-[#EF4444]/15 px-4 py-3 text-xs text-[#8C2F2F]">
+          <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs text-[#8C2F2F]">
             {trackingError}
           </div>
         )}
@@ -534,7 +534,7 @@ export function OrdersView({
 
             {/* Visual Status Timeline */}
             {trackedOrder.status === 'İptal Edildi' ? (
-              <div className="rounded-xl border border-[#FECACA] dark:border-[#EF4444]/35 bg-[#FEF2F2] dark:bg-[#EF4444]/15 p-4 flex items-start gap-3">
+              <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-4 flex items-start gap-3">
                 <XCircle className="w-5 h-5 text-[#8C2F2F] shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-[#8C2F2F]">Bu sipariş iptal edildi</p>
@@ -561,7 +561,7 @@ export function OrdersView({
                         isCurrent
                           ? 'border-[#EA580C] bg-[#FFF7ED]'
                           : isCompleted
-                            ? 'border-[#BBF7D0] dark:border-[#16A34A]/35 bg-[#FFFFFF]'
+                            ? 'border-[#BBF7D0] bg-[#FFFFFF]'
                             : 'border-[#E2E8F0] bg-[#FFFFFF] opacity-70'
                       }`}
                     >

@@ -285,7 +285,7 @@ export function Footer({
                     className={`cursor-pointer transition-colors hover:text-[#BE123C] text-left ${
                       activeView === 'women-project'
                         ? 'text-[#BE123C] font-semibold'
-                        : 'text-[#9F1239] dark:text-[#FDA4AF] font-medium'
+                        : 'text-[#9F1239] font-medium'
                     }`}
                   >
                     Kadın Emeği Projesi

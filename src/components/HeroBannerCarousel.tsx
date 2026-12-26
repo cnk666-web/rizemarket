@@ -947,7 +947,7 @@ export function HeroBannerCarousel({
                             onClick={() => setSpotlightIndex(idx)}
                             className={`px-2 py-1 rounded-md text-[11px] font-medium tabular-nums transition-colors cursor-pointer whitespace-nowrap ${
                               isPicked
-                                ? 'keep-light bg-white text-[#0F172A]'
+                                ? 'bg-white text-[#0F172A]'
                                 : 'bg-white/10 text-white/75 hover:bg-white/20 hover:text-white'
                             }`}
                           >

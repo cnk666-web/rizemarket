@@ -3909,7 +3909,7 @@ export function AdminView({
                               className={`transition-colors ${
                                 isSelected
                                   ? 'bg-[#FFF7ED]/40'
-                                  : 'hover:bg-[#F8FAFC]/80 dark:hover:bg-[#262626]'
+                                  : 'hover:bg-[#F8FAFC]/80'
                               }`}
                             >
                               <td className="py-3 pl-4 pr-2">

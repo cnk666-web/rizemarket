@@ -593,7 +593,7 @@ export function StorefrontCollectionSection({
         >
           {/* Seamless Woven Çaykur Rizespor Çubuklu Jersey Photo Stage */}
           <div className="p-2.5 sm:p-3">
-            <div className="relative rounded-lg overflow-hidden bg-[#FFFFFF] keep-light rizespor-photo-frame">
+            <div className="relative rounded-lg overflow-hidden bg-[#FFFFFF] rizespor-photo-frame">
               <button
                 type="button"
                 onClick={() => onOpenProduct(product)}
@@ -633,8 +633,8 @@ export function StorefrontCollectionSection({
                 aria-pressed={wishlisted}
                 className={`rizespor-heart-btn absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer active:scale-90 ${
                   wishlisted
-                    ? 'text-[#00703C] dark:text-[#4ADE80]'
-                    : 'text-[#334155] dark:text-[#E2E8F0] hover:text-[#004B9B] dark:hover:text-[#60A5FA]'
+                    ? 'text-[#00703C]'
+                    : 'text-[#334155] hover:text-[#004B9B]'
                 }`}
               >
                 <Heart className={`w-3.5 h-3.5 ${wishlisted ? 'fill-current' : ''}`} />
@@ -911,8 +911,8 @@ export function StorefrontCollectionSection({
           {/* Delivery / Freshness Signal or Real View Count */}
           <div className="mt-1.5 min-h-[1.1rem] min-w-0 flex items-center overflow-hidden">
             {popularityMeta ? (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#C2410C] dark:text-[#FDBA74] tabular-nums min-w-0 max-w-full">
-                <Eye className="w-3 h-3 shrink-0 text-[#EA580C] dark:text-[#FB923C]" />
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#C2410C] tabular-nums min-w-0 max-w-full">
+                <Eye className="w-3 h-3 shrink-0 text-[#EA580C]" />
                 <span className="truncate">
                   {popularityMeta.viewCount.toLocaleString('tr-TR')} kez incelendi
                 </span>
@@ -992,7 +992,7 @@ export function StorefrontCollectionSection({
                 onClick={() => onRemoveFromCart(product)}
                 aria-label={`${product.title} ürününü sepetten kaldır`}
                 title="Sepetten kaldır"
-                className="w-9 shrink-0 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-white dark:border-[#7F1D1D]/70 dark:bg-[#2A1416] dark:text-[#FCA5A5] dark:hover:bg-[#DC2626] dark:hover:border-[#DC2626] dark:hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer active:scale-95"
+                className="w-9 shrink-0 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer active:scale-95"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>

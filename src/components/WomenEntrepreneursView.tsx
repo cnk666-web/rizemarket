@@ -164,7 +164,7 @@ function EditorialPhoto({
   if (failed) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-[#FFF1F2] dark:bg-[#241B1E] text-[#9F1239] dark:text-[#FDA4AF] p-6 text-center ${className}`}
+        className={`flex flex-col items-center justify-center bg-[#FFF1F2] text-[#9F1239] p-6 text-center ${className}`}
       >
         <HandHeart className="w-8 h-8 mb-2 opacity-80" />
         <span className="text-xs font-medium">{alt}</span>
@@ -342,23 +342,23 @@ export function WomenEntrepreneursView({
   return (
     <div className="max-w-[1280px] mx-auto px-5 md:px-10 py-6 md:py-10 space-y-12 md:space-y-16">
       {/* 1. Editorial Split Hero */}
-      <section className="rounded-3xl border border-[#FECDD3]/90 dark:border-[#3F292E] bg-gradient-to-br from-[#FFF8F6] via-[#FFFFFF] to-[#FFF1F2]/75 dark:from-[#1B1618] dark:via-[#171717] dark:to-[#22161A] overflow-hidden shadow-[0_20px_50px_-28px_rgba(159,18,57,0.18)]">
+      <section className="rounded-3xl border border-[#FECDD3]/90 bg-gradient-to-br from-[#FFF8F6] via-[#FFFFFF] to-[#FFF1F2]/75 overflow-hidden shadow-[0_20px_50px_-28px_rgba(159,18,57,0.18)]">
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           <div className="lg:col-span-6 p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-6">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold tracking-wide text-[#BE123C] dark:text-[#FDA4AF]">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold tracking-wide text-[#BE123C]">
               <HandHeart className="w-4 h-4 shrink-0" />
               <span>KADIN EMEĞİ DESTEK PROJESİ</span>
               <span aria-hidden="true" className="opacity-50">
                 ·
               </span>
-              <span className="text-[#7C2D12] dark:text-[#FDBA74]">RİZE DOĞRUDAN ALIM MODELİ</span>
+              <span className="text-[#7C2D12]">RİZE DOĞRUDAN ALIM MODELİ</span>
             </div>
 
             <div className="space-y-4">
-              <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#0F172A] dark:text-white leading-[1.12]">
+              <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#0F172A] leading-[1.12]">
                 Rize’nin Kadın Emeği, Doğrudan Sofranızda
               </h1>
-              <p className="text-[15px] sm:text-base text-[#475569] dark:text-[#CBD5E1] leading-relaxed max-w-xl">
+              <p className="text-[15px] sm:text-base text-[#475569] leading-relaxed max-w-xl">
                 Rize’deki kadın kooperatiflerinin, ev mutfaklarının ve el dokuma tezgâhlarının
                 katkısız yöresel ürünlerini aracı olmadan, doğrudan üreticisinden alıyoruz. Soğuk
                 zincir, paketleme ve Türkiye geneli teslimat süreçlerini biz üstleniyor; verdiğiniz
@@ -378,19 +378,19 @@ export function WomenEntrepreneursView({
               <button
                 type="button"
                 onClick={() => scrollToSection('uretici-basvuru')}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-[#9F1239] dark:text-[#FECDD3] bg-white dark:bg-[#241B1E] border border-[#FDA4AF] dark:border-[#6B2D3C] hover:border-[#BE123C] hover:bg-[#FFF1F2] dark:hover:bg-[#2F2025] transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-[#9F1239] bg-white border border-[#FDA4AF] hover:border-[#BE123C] hover:bg-[#FFF1F2] transition-colors cursor-pointer"
               >
                 <span>Üretici Başvurusu Yap</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs text-[#64748B] dark:text-[#A3A3A3] pt-1">
+            <p className="text-xs text-[#64748B] pt-1">
               Doğrudan peşin alım · Aracısız tedarik · Soğuk zincir güvencesi · Tüm Türkiye’ye gönderim
             </p>
           </div>
 
-          <div className="lg:col-span-6 relative min-h-[280px] sm:min-h-[360px] lg:min-h-[460px] bg-[#F1F5F9] dark:bg-[#1E1E1E]">
+          <div className="lg:col-span-6 relative min-h-[280px] sm:min-h-[360px] lg:min-h-[460px] bg-[#F1F5F9]">
             <EditorialPhoto
               src={HERO_IMAGE}
               alt="Rize’de yöresel el dokuma ve ev yapımı kiler ürünleri hazırlayan girişimci kadınlar"
@@ -414,15 +414,15 @@ export function WomenEntrepreneursView({
             return (
               <div
                 key={pillar.title}
-                className="rounded-2xl border border-[#E2E8F0] dark:border-[#2E2E2E] bg-[#FFFFFF] dark:bg-[#1A1A1A] p-6 space-y-3"
+                className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 space-y-3"
               >
-                <span className="w-10 h-10 rounded-xl bg-[#FFF1F2] dark:bg-[#3A1D25] border border-[#FECDD3] dark:border-[#5E2A38] text-[#BE123C] dark:text-[#FDA4AF] inline-flex items-center justify-center">
+                <span className="w-10 h-10 rounded-xl bg-[#FFF1F2] border border-[#FECDD3] text-[#BE123C] inline-flex items-center justify-center">
                   <Icon className="w-5 h-5" />
                 </span>
-                <h2 className="font-display text-base font-semibold text-[#0F172A] dark:text-white">
+                <h2 className="font-display text-base font-semibold text-[#0F172A]">
                   {pillar.title}
                 </h2>
-                <p className="text-[13px] text-[#475569] dark:text-[#A3A3A3] leading-relaxed">
+                <p className="text-[13px] text-[#475569] leading-relaxed">
                   {pillar.body}
                 </p>
               </div>
@@ -432,16 +432,16 @@ export function WomenEntrepreneursView({
       </section>
 
       {/* 3. How the Support Model Works */}
-      <section className="rounded-3xl border border-[#E2E8F0] dark:border-[#2E2E2E] bg-[#FFFFFF] dark:bg-[#1A1A1A] p-7 sm:p-9 lg:p-10 space-y-7">
+      <section className="rounded-3xl border border-[#E2E8F0] bg-[#FFFFFF] p-7 sm:p-9 lg:p-10 space-y-7">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-2 max-w-2xl">
-            <p className="text-xs font-semibold tracking-wide uppercase text-[#EA580C] dark:text-[#FB923C]">
+            <p className="text-xs font-semibold tracking-wide uppercase text-[#EA580C]">
               Şeffaf İş Birliği Süreci
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] dark:text-white">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
               Girişimci Kadınlarla Nasıl Çalışıyoruz?
             </h2>
-            <p className="text-sm text-[#475569] dark:text-[#A3A3A3] leading-relaxed">
+            <p className="text-sm text-[#475569] leading-relaxed">
               Amacımız yalnızca bir listeleme alanı sunmak değil; üretici kadınların satış ve kargo
               stresi yaşamadan emeğinin karşılığını doğrudan alabilmesini sağlamak.
             </p>
@@ -449,7 +449,7 @@ export function WomenEntrepreneursView({
           <button
             type="button"
             onClick={() => scrollToSection('uretici-basvuru')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#BE123C] dark:text-[#FDA4AF] hover:underline cursor-pointer whitespace-nowrap self-start md:self-auto"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#BE123C] hover:underline cursor-pointer whitespace-nowrap self-start md:self-auto"
           >
             <span>Başvuru formuna git</span>
             <ArrowRight className="w-4 h-4" />
@@ -460,15 +460,15 @@ export function WomenEntrepreneursView({
           {PROCESS_STEPS.map((item) => (
             <div
               key={item.step}
-              className="rounded-2xl border border-[#E2E8F0] dark:border-[#2C2C2C] bg-[#F8FAFC] dark:bg-[#141414] p-6 space-y-3"
+              className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 space-y-3"
             >
-              <span className="font-mono text-xs font-bold tracking-wider text-[#BE123C] dark:text-[#FDA4AF] tabular-nums">
+              <span className="font-mono text-xs font-bold tracking-wider text-[#BE123C] tabular-nums">
                 ADIM {item.step}
               </span>
-              <h3 className="font-display text-base font-semibold text-[#0F172A] dark:text-white">
+              <h3 className="font-display text-base font-semibold text-[#0F172A]">
                 {item.title}
               </h3>
-              <p className="text-[13px] text-[#475569] dark:text-[#A3A3A3] leading-relaxed">
+              <p className="text-[13px] text-[#475569] leading-relaxed">
                 {item.body}
               </p>
             </div>
@@ -480,13 +480,13 @@ export function WomenEntrepreneursView({
       <section id="kadin-emegi-urunler" className="scroll-mt-24 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold tracking-wide uppercase text-[#BE123C] dark:text-[#FDA4AF]">
+            <p className="text-xs font-semibold tracking-wide uppercase text-[#BE123C]">
               Doğrudan Üreticiden Seçki
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] dark:text-white">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
               Kadın Emeği Yöresel Ürünler
             </h2>
-            <p className="text-sm text-[#475569] dark:text-[#A3A3A3] max-w-2xl">
+            <p className="text-sm text-[#475569] max-w-2xl">
               Rize’deki kadın atölyelerinden ve yöresel üretim mutfaklarından doğrudan temin ettiğimiz
               seçili ürünleri hemen sepetinize ekleyerek desteğe ortak olabilirsiniz.
             </p>
@@ -495,7 +495,7 @@ export function WomenEntrepreneursView({
           <button
             type="button"
             onClick={() => onOpenCatalog('Tümü')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#EA580C] dark:text-[#FB923C] hover:underline cursor-pointer whitespace-nowrap self-start lg:self-auto"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#EA580C] hover:underline cursor-pointer whitespace-nowrap self-start lg:self-auto"
           >
             <span>Tüm Mağaza Kataloğu</span>
             <ArrowRight className="w-4 h-4" />
@@ -521,13 +521,13 @@ export function WomenEntrepreneursView({
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   isSelected
                     ? 'bg-[#BE123C] text-white shadow-[0_6px_16px_-6px_rgba(190,18,60,0.55)]'
-                    : 'bg-[#FFFFFF] dark:bg-[#1C1C1C] text-[#334155] dark:text-[#D4D4D4] border border-[#E2E8F0] dark:border-[#303030] hover:border-[#FDA4AF] hover:text-[#BE123C] dark:hover:text-[#FDA4AF]'
+                    : 'bg-[#FFFFFF] text-[#334155] border border-[#E2E8F0] hover:border-[#FDA4AF] hover:text-[#BE123C]'
                 }`}
               >
                 <span>{tab.label}</span>
                 <span
                   className={`font-mono text-[11px] tabular-nums ${
-                    isSelected ? 'text-white/90' : 'text-[#64748B] dark:text-[#8E8E8E]'
+                    isSelected ? 'text-white/90' : 'text-[#64748B]'
                   }`}
                 >
                   {count}
@@ -539,8 +539,8 @@ export function WomenEntrepreneursView({
 
         {/* Product Grid */}
         {visibleProducts.length === 0 ? (
-          <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#2E2E2E] bg-[#FFFFFF] dark:bg-[#1A1A1A] p-10 text-center space-y-3">
-            <p className="text-sm font-semibold text-[#0F172A] dark:text-white">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-10 text-center space-y-3">
+            <p className="text-sm font-semibold text-[#0F172A]">
               Bu alt grupta şu an aktif ürün bulunmuyor.
             </p>
             <button
@@ -567,9 +567,9 @@ export function WomenEntrepreneursView({
               return (
                 <article
                   key={product.id}
-                  className="group rounded-2xl border border-[#E2E8F0] dark:border-[#2C2C2C] bg-[#FFFFFF] dark:bg-[#1A1A1A] overflow-hidden flex flex-col hover:border-[#FDA4AF] dark:hover:border-[#6B2D3C] hover:shadow-[0_14px_30px_-18px_rgba(15,23,42,0.22)] transition-all"
+                  className="group rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] overflow-hidden flex flex-col hover:border-[#FDA4AF] hover:shadow-[0_14px_30px_-18px_rgba(15,23,42,0.22)] transition-all"
                 >
-                  <div className="relative aspect-[4/3] overflow-hidden bg-[#F1F5F9] dark:bg-[#222222]">
+                  <div className="relative aspect-[4/3] overflow-hidden bg-[#F1F5F9]">
                     <button
                       type="button"
                       onClick={() => onSelectProduct(product)}
@@ -605,7 +605,7 @@ export function WomenEntrepreneursView({
                       className={`absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-md transition-colors cursor-pointer ${
                         isWishlisted
                           ? 'bg-[#BE123C] text-white'
-                          : 'bg-white/90 dark:bg-[#1A1A1A]/85 text-[#475569] dark:text-[#D4D4D4] hover:text-[#BE123C]'
+                          : 'bg-white/90 text-[#475569] hover:text-[#BE123C]'
                       }`}
                     >
                       <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
@@ -614,7 +614,7 @@ export function WomenEntrepreneursView({
 
                   <div className="p-4 flex flex-col flex-1 justify-between gap-3.5 min-w-0">
                     <div className="space-y-1.5 min-w-0">
-                      <p className="text-[11px] font-medium text-[#64748B] dark:text-[#9CA3AF] truncate">
+                      <p className="text-[11px] font-medium text-[#64748B] truncate">
                         {product.category} · {product.dimensions}
                       </p>
                       {!outOfStock && (
@@ -630,11 +630,11 @@ export function WomenEntrepreneursView({
                         onClick={() => onSelectProduct(product)}
                         className="text-left block w-full cursor-pointer"
                       >
-                        <h3 className="font-display text-[15px] font-semibold text-[#0F172A] dark:text-white group-hover:text-[#BE123C] dark:group-hover:text-[#FDA4AF] line-clamp-2 leading-snug transition-colors">
+                        <h3 className="font-display text-[15px] font-semibold text-[#0F172A] group-hover:text-[#BE123C] line-clamp-2 leading-snug transition-colors">
                           {product.title}
                         </h3>
                       </button>
-                      <p className="text-xs text-[#475569] dark:text-[#A3A3A3] line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-[#475569] line-clamp-2 leading-relaxed">
                         {product.description}
                       </p>
                       {variantOptions.length > 1 && (
@@ -653,8 +653,8 @@ export function WomenEntrepreneursView({
                                 }
                                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
                                   selected
-                                    ? 'border-[#BE123C] bg-[#FFF1F2] text-[#BE123C] dark:border-[#FDA4AF] dark:bg-[#3A1D25] dark:text-[#FECDD3]'
-                                    : 'border-[#E2E8F0] dark:border-[#303030] bg-[#F8FAFC] dark:bg-[#222222] text-[#475569] dark:text-[#CBD5E1] hover:border-[#FDA4AF]'
+                                    ? 'border-[#BE123C] bg-[#FFF1F2] text-[#BE123C]'
+                                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#FDA4AF]'
                                 }`}
                               >
                                 <span>{opt.label}</span>
@@ -668,12 +668,12 @@ export function WomenEntrepreneursView({
                       )}
                     </div>
 
-                    <div className="pt-3 border-t border-[#F1F5F9] dark:border-[#292929] flex items-center justify-between gap-2 min-w-0">
+                    <div className="pt-3 border-t border-[#F1F5F9] flex items-center justify-between gap-2 min-w-0">
                       <div className="min-w-0">
-                        <p className="font-display text-base font-bold text-[#0F172A] dark:text-white tabular-nums">
+                        <p className="font-display text-base font-bold text-[#0F172A] tabular-nums">
                           {formatTRY(activeOpt.price)}
                         </p>
-                        <p className="text-[11px] text-[#64748B] dark:text-[#8E8E8E] truncate">
+                        <p className="text-[11px] text-[#64748B] truncate">
                           {activeOpt.label}
                         </p>
                       </div>
@@ -686,7 +686,7 @@ export function WomenEntrepreneursView({
                           isJustAdded
                             ? 'bg-[#16A34A] text-white'
                             : inCartQty > 0
-                              ? 'bg-[#FFF1F2] dark:bg-[#3A1D25] text-[#BE123C] dark:text-[#FDA4AF] border border-[#FDA4AF] dark:border-[#6B2D3C] hover:bg-[#BE123C] hover:text-white'
+                              ? 'bg-[#FFF1F2] text-[#BE123C] border border-[#FDA4AF] hover:bg-[#BE123C] hover:text-white'
                               : 'bg-[#EA580C] text-white hover:bg-[#C2410C]'
                         }`}
                       >
@@ -721,13 +721,13 @@ export function WomenEntrepreneursView({
       {/* 5. Regional Women Producer Workshops */}
       <section className="space-y-6">
         <div className="space-y-1.5 max-w-2xl">
-          <p className="text-xs font-semibold tracking-wide uppercase text-[#EA580C] dark:text-[#FB923C]">
+          <p className="text-xs font-semibold tracking-wide uppercase text-[#EA580C]">
             Rize’nin Dört Bir Yanından
           </p>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] dark:text-white">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
             Desteklediğimiz Yöresel Üretim Alanları
           </h2>
-          <p className="text-sm text-[#475569] dark:text-[#A3A3A3]">
+          <p className="text-sm text-[#475569]">
             İlçe ilçe Rize’nin el emeği geleneğini yaşatan kadın atölyeleri ve mutfaklarından doğrudan
             alım yapıyoruz.
           </p>
@@ -737,9 +737,9 @@ export function WomenEntrepreneursView({
           {WORKSHOP_SPOTLIGHTS.map((workshop) => (
             <article
               key={workshop.id}
-              className="rounded-2xl border border-[#E2E8F0] dark:border-[#2C2C2C] bg-[#FFFFFF] dark:bg-[#1A1A1A] overflow-hidden grid grid-cols-1 sm:grid-cols-12"
+              className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] overflow-hidden grid grid-cols-1 sm:grid-cols-12"
             >
-              <div className="sm:col-span-5 aspect-[4/3] sm:aspect-auto sm:h-full bg-[#F1F5F9] dark:bg-[#222222] overflow-hidden">
+              <div className="sm:col-span-5 aspect-[4/3] sm:aspect-auto sm:h-full bg-[#F1F5F9] overflow-hidden">
                 <EditorialPhoto
                   src={workshop.image}
                   alt={workshop.title}
@@ -748,23 +748,23 @@ export function WomenEntrepreneursView({
               </div>
               <div className="sm:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-4">
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
+                  <p className="text-xs font-semibold text-[#BE123C]">
                     {workshop.district}
                   </p>
-                  <h3 className="font-display text-lg font-semibold text-[#0F172A] dark:text-white leading-snug">
+                  <h3 className="font-display text-lg font-semibold text-[#0F172A] leading-snug">
                     {workshop.title}
                   </h3>
-                  <p className="text-[13px] text-[#475569] dark:text-[#A3A3A3] leading-relaxed">
+                  <p className="text-[13px] text-[#475569] leading-relaxed">
                     {workshop.summary}
                   </p>
                 </div>
 
-                <div className="space-y-3 pt-2 border-t border-[#F1F5F9] dark:border-[#292929]">
-                  <p className="text-xs text-[#64748B] dark:text-[#9CA3AF]">{workshop.specialty}</p>
+                <div className="space-y-3 pt-2 border-t border-[#F1F5F9]">
+                  <p className="text-xs text-[#64748B]">{workshop.specialty}</p>
                   <button
                     type="button"
                     onClick={() => handleJumpToCraft(workshop.craft)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] dark:text-white hover:text-[#BE123C] dark:hover:text-[#FDA4AF] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] hover:text-[#BE123C] transition-colors cursor-pointer"
                   >
                     <span>Bu alandaki ürünleri gör</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -779,54 +779,54 @@ export function WomenEntrepreneursView({
       {/* 6. Real Firestore-Backed Producer Application Form */}
       <section
         id="uretici-basvuru"
-        className="scroll-mt-24 rounded-3xl border border-[#E2E8F0] dark:border-[#2E2E2E] bg-[#FFFFFF] dark:bg-[#1A1A1A] overflow-hidden"
+        className="scroll-mt-24 rounded-3xl border border-[#E2E8F0] bg-[#FFFFFF] overflow-hidden"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12">
           {/* Left editorial callout */}
-          <div className="lg:col-span-5 p-7 sm:p-9 lg:p-10 bg-gradient-to-b from-[#FFF8F6] to-[#FFF1F2]/75 dark:from-[#21171A] dark:to-[#191416] border-b lg:border-b-0 lg:border-r border-[#FECDD3]/80 dark:border-[#3A252B] flex flex-col justify-between gap-8">
+          <div className="lg:col-span-5 p-7 sm:p-9 lg:p-10 bg-gradient-to-b from-[#FFF8F6] to-[#FFF1F2]/75 border-b lg:border-b-0 lg:border-r border-[#FECDD3]/80 flex flex-col justify-between gap-8">
             <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide uppercase text-[#BE123C] dark:text-[#FDA4AF]">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide uppercase text-[#BE123C]">
                 <Sparkles className="w-4 h-4" />
                 <span>Üretici Katılım Çağrısı</span>
               </div>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] dark:text-white leading-tight">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] leading-tight">
                 Yöresel Ürünlerinizi Rizeden.net Üzerinden Satışa Sunalım
               </h2>
-              <p className="text-sm text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
+              <p className="text-sm text-[#475569] leading-relaxed">
                 Ev yapımı reçel, turşu, pekmez, yöresel tatlı, el dokuma Feretiko, yayla bitkisi
                 veya özgün el sanatları üretiyorsanız başvurunuzu iletin. Ürünlerinizi doğrudan
                 satın alarak tüm Türkiye’deki alıcılarla buluşturalım.
               </p>
 
-              <ul className="space-y-3 pt-2 text-[13px] text-[#334155] dark:text-[#E5E5E5]">
+              <ul className="space-y-3 pt-2 text-[13px] text-[#334155]">
                 <li className="flex items-start gap-2.5">
-                  <PackageCheck className="w-4 h-4 text-[#BE123C] dark:text-[#FDA4AF] shrink-0 mt-0.5" />
+                  <PackageCheck className="w-4 h-4 text-[#BE123C] shrink-0 mt-0.5" />
                   <span>Bireysel kadın üreticiler, ev atölyeleri ve kadın kooperatifleri başvurabilir.</span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#BE123C] dark:text-[#FDA4AF] shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-[#BE123C] shrink-0 mt-0.5" />
                   <span>Giriş ücreti, ilan maliyeti veya komisyon kesintisi yoktur; doğrudan alım yapılır.</span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <Truck className="w-4 h-4 text-[#BE123C] dark:text-[#FDA4AF] shrink-0 mt-0.5" />
+                  <Truck className="w-4 h-4 text-[#BE123C] shrink-0 mt-0.5" />
                   <span>Kargo paketlemesi, etiketleme desteği ve fotoğraf çekimi ekibimizce sağlanır.</span>
                 </li>
               </ul>
             </div>
 
-            <div className="pt-6 border-t border-[#FECDD3]/70 dark:border-[#3A252B] space-y-2 text-xs text-[#475569] dark:text-[#A3A3A3]">
-              <p className="font-semibold text-[#0F172A] dark:text-white">
+            <div className="pt-6 border-t border-[#FECDD3]/70 space-y-2 text-xs text-[#475569]">
+              <p className="font-semibold text-[#0F172A]">
                 Doğrudan İletişim Kanallarımız
               </p>
               <p className="flex items-center gap-2">
-                <MapPin className="w-3.5 h-3.5 text-[#BE123C] dark:text-[#FDA4AF] shrink-0" />
+                <MapPin className="w-3.5 h-3.5 text-[#BE123C] shrink-0" />
                 <span>Merkez, Rize · Tüm ilçelerden başvurular açıktır</span>
               </p>
               <p className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-[#BE123C] dark:text-[#FDA4AF] shrink-0" />
+                <Mail className="w-3.5 h-3.5 text-[#BE123C] shrink-0" />
                 <a
                   href="mailto:destek@rizeden.net"
-                  className="hover:text-[#BE123C] dark:hover:text-[#FDA4AF] transition-colors"
+                  className="hover:text-[#BE123C] transition-colors"
                 >
                   destek@rizeden.net
                 </a>
@@ -838,22 +838,22 @@ export function WomenEntrepreneursView({
           <div className="lg:col-span-7 p-7 sm:p-9 lg:p-10">
             {submittedRef ? (
               <div className="h-full flex flex-col justify-center items-start space-y-5 py-6">
-                <span className="w-12 h-12 rounded-2xl bg-[#ECFDF5] dark:bg-[#143326] text-[#16A34A] dark:text-[#4ADE80] inline-flex items-center justify-center">
+                <span className="w-12 h-12 rounded-2xl bg-[#ECFDF5] text-[#16A34A] inline-flex items-center justify-center">
                   <CheckCircle2 className="w-6 h-6" />
                 </span>
                 <div className="space-y-2">
-                  <h3 className="font-display text-2xl font-bold text-[#0F172A] dark:text-white">
+                  <h3 className="font-display text-2xl font-bold text-[#0F172A]">
                     Üretici Başvurunuz Başarıyla Alındı
                   </h3>
-                  <p className="text-sm text-[#475569] dark:text-[#A3A3A3] leading-relaxed max-w-lg">
+                  <p className="text-sm text-[#475569] leading-relaxed max-w-lg">
                     Paylaştığınız bilgiler mağaza tedarik ekibimize iletildi. 48 saat içinde
                     telefon numaranız üzerinden sizinle görüşerek numune ve doğrudan alım detaylarını
                     planlayacağız.
                   </p>
                 </div>
-                <p className="text-xs text-[#64748B] dark:text-[#9CA3AF]">
+                <p className="text-xs text-[#64748B]">
                   Başvuru Referans Kodu:{' '}
-                  <span className="font-mono font-semibold text-[#0F172A] dark:text-white">
+                  <span className="font-mono font-semibold text-[#0F172A]">
                     {submittedRef}
                   </span>
                 </p>
@@ -868,10 +868,10 @@ export function WomenEntrepreneursView({
             ) : (
               <form onSubmit={handleApplicationSubmit} className="space-y-5" noValidate>
                 <div>
-                  <h3 className="font-display text-xl font-semibold text-[#0F172A] dark:text-white">
+                  <h3 className="font-display text-xl font-semibold text-[#0F172A]">
                     Girişimci Kadın Üretici Başvuru Formu
                   </h3>
-                  <p className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-1">
+                  <p className="text-xs text-[#64748B] mt-1">
                     Üyelik gerekmeden birkaç dakikada ürün bilgilerinizi iletebilirsiniz.
                   </p>
                 </div>
@@ -879,7 +879,7 @@ export function WomenEntrepreneursView({
                 {formError && (
                   <div
                     role="alert"
-                    className="rounded-xl border border-[#FCA5A5] dark:border-[#7F1D1D] bg-[#FEF2F2] dark:bg-[#2A1416] px-4 py-3 text-xs font-medium text-[#991B1B] dark:text-[#FCA5A5]"
+                    className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-xs font-medium text-[#991B1B]"
                   >
                     {formError}
                   </div>
@@ -887,7 +887,7 @@ export function WomenEntrepreneursView({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-semibold text-[#334155] dark:text-[#E5E5E5]">
+                    <span className="text-xs font-semibold text-[#334155]">
                       Ad Soyad <span className="text-[#BE123C]">*</span>
                     </span>
                     <input
@@ -897,12 +897,12 @@ export function WomenEntrepreneursView({
                       value={applicantName}
                       onChange={(e) => setApplicantName(e.target.value)}
                       placeholder="Örn. Ayşe Yılmaz"
-                      className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#363636] bg-[#FFFFFF] dark:bg-[#141414] px-3.5 py-2.5 text-sm text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:outline-none focus:border-[#BE123C]"
+                      className="w-full rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#BE123C]"
                     />
                   </label>
 
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-semibold text-[#334155] dark:text-[#E5E5E5]">
+                    <span className="text-xs font-semibold text-[#334155]">
                       Atölye / Kooperatif Adı <span className="text-[#94A3B8]">(İsteğe bağlı)</span>
                     </span>
                     <input
@@ -911,14 +911,14 @@ export function WomenEntrepreneursView({
                       value={workshopName}
                       onChange={(e) => setWorkshopName(e.target.value)}
                       placeholder="Örn. Çayeli Kadın Emeği Atölyesi"
-                      className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#363636] bg-[#FFFFFF] dark:bg-[#141414] px-3.5 py-2.5 text-sm text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:outline-none focus:border-[#BE123C]"
+                      className="w-full rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#BE123C]"
                     />
                   </label>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-semibold text-[#334155] dark:text-[#E5E5E5]">
+                    <span className="text-xs font-semibold text-[#334155]">
                       Telefon Numarası <span className="text-[#BE123C]">*</span>
                     </span>
                     <input
@@ -928,12 +928,12 @@ export function WomenEntrepreneursView({
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="05XX XXX XX XX"
-                      className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#363636] bg-[#FFFFFF] dark:bg-[#141414] px-3.5 py-2.5 text-sm text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:outline-none focus:border-[#BE123C]"
+                      className="w-full rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#BE123C]"
                     />
                   </label>
 
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-semibold text-[#334155] dark:text-[#E5E5E5]">
+                    <span className="text-xs font-semibold text-[#334155]">
                       E-posta <span className="text-[#94A3B8]">(İsteğe bağlı)</span>
                     </span>
                     <input
@@ -942,14 +942,14 @@ export function WomenEntrepreneursView({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="ornek@eposta.com"
-                      className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#363636] bg-[#FFFFFF] dark:bg-[#141414] px-3.5 py-2.5 text-sm text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:outline-none focus:border-[#BE123C]"
+                      className="w-full rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#BE123C]"
                     />
                   </label>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-semibold text-[#334155] dark:text-[#E5E5E5]">
+                    <span className="text-xs font-semibold text-[#334155]">
                       İlçe / Şehir <span className="text-[#BE123C]">*</span>
                     </span>
                     <input
@@ -959,18 +959,18 @@ export function WomenEntrepreneursView({
                       value={district}
                       onChange={(e) => setDistrict(e.target.value)}
                       placeholder="Örn. Rize / Pazar"
-                      className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#363636] bg-[#FFFFFF] dark:bg-[#141414] px-3.5 py-2.5 text-sm text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:outline-none focus:border-[#BE123C]"
+                      className="w-full rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#BE123C]"
                     />
                   </label>
 
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-semibold text-[#334155] dark:text-[#E5E5E5]">
+                    <span className="text-xs font-semibold text-[#334155]">
                       Ürün Grubu <span className="text-[#BE123C]">*</span>
                     </span>
                     <select
                       value={productCategory}
                       onChange={(e) => setProductCategory(e.target.value as WomenProducerCategory)}
-                      className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#363636] bg-[#FFFFFF] dark:bg-[#141414] px-3 py-2.5 text-sm text-[#0F172A] dark:text-white focus:outline-none focus:border-[#BE123C] cursor-pointer"
+                      className="w-full rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:border-[#BE123C] cursor-pointer"
                     >
                       {WOMEN_PRODUCER_CATEGORIES.map((cat) => (
                         <option key={cat} value={cat}>
@@ -981,13 +981,13 @@ export function WomenEntrepreneursView({
                   </label>
 
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-semibold text-[#334155] dark:text-[#E5E5E5]">
+                    <span className="text-xs font-semibold text-[#334155]">
                       Üretim Ölçeği <span className="text-[#BE123C]">*</span>
                     </span>
                     <select
                       value={productionScale}
                       onChange={(e) => setProductionScale(e.target.value as WomenProducerScale)}
-                      className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#363636] bg-[#FFFFFF] dark:bg-[#141414] px-3 py-2.5 text-sm text-[#0F172A] dark:text-white focus:outline-none focus:border-[#BE123C] cursor-pointer"
+                      className="w-full rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:border-[#BE123C] cursor-pointer"
                     >
                       {WOMEN_PRODUCER_SCALES.map((scale) => (
                         <option key={scale} value={scale}>
@@ -1000,7 +1000,7 @@ export function WomenEntrepreneursView({
 
                 <label className="block space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#334155] dark:text-[#E5E5E5]">
+                    <span className="text-xs font-semibold text-[#334155]">
                       Ürettiğiniz Yöresel Ürünler ve Aylık Kapasite{' '}
                       <span className="text-[#BE123C]">*</span>
                     </span>
@@ -1015,12 +1015,12 @@ export function WomenEntrepreneursView({
                     value={productSummary}
                     onChange={(e) => setProductSummary(e.target.value)}
                     placeholder="Örn. Ev yapımı şekersiz likapa reçeli (350 g cam kavanoz, aylık 40 kavanoz) ve el dokuma Feretiko masa örtüsü üretiyorum..."
-                    className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#363636] bg-[#FFFFFF] dark:bg-[#141414] px-3.5 py-2.5 text-sm text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:outline-none focus:border-[#BE123C] resize-y"
+                    className="w-full rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#BE123C] resize-y"
                   />
                 </label>
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                  <p className="text-[11.5px] text-[#64748B] dark:text-[#9CA3AF]">
+                  <p className="text-[11.5px] text-[#64748B]">
                     İletişim bilgileriniz yalnızca üretici değerlendirme sürecinde kullanılır.
                   </p>
                   <button

@@ -18,7 +18,6 @@ import type { ActiveView, CategoryRecord, Product, ProductCategory } from '../ty
 import { getCategoryIcon } from '../lib/categoryIcons';
 import { formatTRY } from '../lib/firebase';
 import { FREE_SHIPPING_THRESHOLD } from '../data/seedCatalog';
-import { ThemeSegmentedControl, ThemeToggle } from './ThemeToggle';
 import { BrandLogo } from './BrandLogo';
 import { isWomenCraftProduct } from '../lib/womenCraft';
 import { WomenCraftBadge } from './WomenCraftBadge';
@@ -64,7 +63,7 @@ function MenuThumbnail({
   if (!src || failed) {
     return (
       <span className={`flex items-center justify-center ${className}`}>
-        <FallbackIcon className="w-5 h-5 text-[#EA580C] dark:text-[#FB923C]" />
+        <FallbackIcon className="w-5 h-5 text-[#EA580C]" />
       </span>
     );
   }
@@ -121,28 +120,28 @@ const NAV_ITEMS: {
     label: 'Ürünler',
     icon: Store,
     iconBadgeClass:
-      'bg-[#FFEDD5] text-[#EA580C] dark:bg-[#FB923C]/15 dark:text-[#FB923C]',
+      'bg-[#FFEDD5] text-[#EA580C]',
   },
   {
     id: 'women-project',
     label: 'Kadın Emeği',
     icon: HandHeart,
     iconBadgeClass:
-      'bg-[#FFE4E6] text-[#BE123C] dark:bg-[#FB7185]/20 dark:text-[#FDA4AF]',
+      'bg-[#FFE4E6] text-[#BE123C]',
   },
   {
     id: 'account',
     label: 'Hesabım',
     icon: User,
     iconBadgeClass:
-      'bg-[#D1FAE5] text-[#059669] dark:bg-[#34D399]/15 dark:text-[#34D399]',
+      'bg-[#D1FAE5] text-[#059669]',
   },
   {
     id: 'orders',
     label: 'Siparişler',
     icon: Package,
     iconBadgeClass:
-      'bg-[#FEF3C7] text-[#D97706] dark:bg-[#FBBF24]/15 dark:text-[#FBBF24]',
+      'bg-[#FEF3C7] text-[#D97706]',
   },
 ];
 
@@ -411,18 +410,18 @@ export function Header({
       className={`sticky top-0 z-40 transition-all duration-200 ${
         isRizesporTheme
           ? scrolled
-            ? 'bg-[#EEF5F2]/90 dark:bg-[#0E1418]/90 backdrop-blur-xl border-b border-[#00703C]/25 dark:border-[#34D399]/25 shadow-[0_4px_20px_-8px_rgba(0,75,155,0.18)] dark:shadow-[0_4px_20px_-8px_rgba(0,0,0,0.5)]'
-            : 'bg-[#EEF5F2]/95 dark:bg-[#0E1418]/95 backdrop-blur-lg border-b border-[#00703C]/20 dark:border-[#34D399]/20'
+            ? 'bg-[#EEF5F2]/90 backdrop-blur-xl border-b border-[#00703C]/25 shadow-[0_4px_20px_-8px_rgba(0,75,155,0.18)]'
+            : 'bg-[#EEF5F2]/95 backdrop-blur-lg border-b border-[#00703C]/20'
           : scrolled
-            ? 'bg-[#FEFCFA]/90 dark:bg-[#161616]/90 backdrop-blur-xl border-b border-[#FED7AA]/75 lg:border-[#E2E8F0] dark:border-[#FB923C]/20 lg:dark:border-[#2E2E2E] shadow-[0_4px_20px_-8px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_20px_-8px_rgba(0,0,0,0.5)]'
-            : 'bg-[#FEFCFA]/95 dark:bg-[#161616]/95 backdrop-blur-lg border-b border-[#FED7AA]/65 lg:border-[#E2E8F0]/80 dark:border-[#FB923C]/18 lg:dark:border-[#2E2E2E]'
+            ? 'bg-[#FEFCFA]/90 backdrop-blur-xl border-b border-[#FED7AA]/75 lg:border-[#E2E8F0] lg:shadow-[0_4px_20px_-8px_rgba(15,23,42,0.08)]'
+            : 'bg-[#FEFCFA]/95 backdrop-blur-lg border-b border-[#FED7AA]/65 lg:border-[#E2E8F0]/80 lg:'
       }`}
     >
       <div
         className={`max-w-[1280px] mx-auto px-3 sm:px-5 md:px-10 h-[60px] sm:h-[68px] flex items-center justify-between gap-2 sm:gap-4 md:gap-8 ${
           isRizesporTheme
-            ? 'text-[#0F172A] dark:text-[#F1F5F9]'
-            : 'text-[#0F172A] dark:text-[#F5F5F5]'
+            ? 'text-[#0F172A]'
+            : 'text-[#0F172A]'
         }`}
       >
         {/* Zone 1: Custom Rizeden.net emblem + wordmark */}
@@ -432,8 +431,8 @@ export function Header({
           aria-label="Rizeden.net Ana Sayfa"
           className={`group inline-flex items-center whitespace-nowrap shrink-0 cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
             isRizesporTheme
-              ? 'focus-visible:ring-[#00703C] dark:focus-visible:ring-[#34D399] dark:focus-visible:ring-offset-[#0E1418]'
-              : 'focus-visible:ring-[#EA580C] dark:focus-visible:ring-offset-[#121212]'
+              ? 'focus-visible:ring-[#00703C]'
+              : 'focus-visible:ring-[#EA580C]'
           }`}
         >
           <BrandLogo size="md" />
@@ -445,8 +444,8 @@ export function Header({
           aria-label="Ana gezinme"
           className={`hidden lg:flex relative items-center gap-1 p-1.5 rounded-full border transition-colors duration-200 ${
             isRizesporTheme
-              ? 'bg-gradient-to-r from-[#ECFDF5] via-[#E6F4F1] to-[#EFF6FF] dark:from-[#16231E] dark:via-[#152028] dark:to-[#131C2A] border-[#00703C]/30 dark:border-[#34D399]/30 shadow-[inset_0_1px_2px_rgba(0,112,60,0.08),0_4px_14px_-6px_rgba(0,75,155,0.22)] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.3),0_4px_14px_-6px_rgba(0,0,0,0.45)]'
-              : 'bg-gradient-to-r from-[#FFF7ED] via-[#FFEDD5]/80 to-[#FEF3C7]/70 dark:from-[#222222] dark:via-[#242424] dark:to-[#222222] border-[#FED7AA] dark:border-[#363636] shadow-[inset_0_1px_2px_rgba(234,88,12,0.08),0_4px_14px_-6px_rgba(234,88,12,0.22)] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.3),0_4px_14px_-6px_rgba(0,0,0,0.45)]'
+              ? 'bg-gradient-to-r from-[#ECFDF5] via-[#E6F4F1] to-[#EFF6FF] border-[#00703C]/30 shadow-[inset_0_1px_2px_rgba(0,112,60,0.08),0_4px_14px_-6px_rgba(0,75,155,0.22)]'
+              : 'bg-gradient-to-r from-[#FFF7ED] via-[#FFEDD5]/80 to-[#FEF3C7]/70 border-[#FED7AA] shadow-[inset_0_1px_2px_rgba(234,88,12,0.08),0_4px_14px_-6px_rgba(234,88,12,0.22)]'
           }`}
         >
           {/* Sliding active capsule */}
@@ -495,7 +494,7 @@ export function Header({
                     } ${
                       isActive
                         ? 'text-white'
-                        : 'bg-gradient-to-b from-[#FFFFFF] via-[#FFFBF5] to-[#FFEDD5] dark:from-[#2D231B] dark:via-[#281F18] dark:to-[#221A14] text-[#9A3412] dark:text-[#FED7AA] border border-[#FDBA74] dark:border-[#FB923C]/45 shadow-[0_3px_12px_-3px_rgba(234,88,12,0.32),inset_0_1px_0_rgba(255,255,255,0.92)] dark:shadow-[0_3px_12px_-3px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(251,146,60,0.18)] hover:border-[#F97316] hover:text-[#EA580C] dark:hover:text-white hover:shadow-[0_6px_18px_-4px_rgba(234,88,12,0.42)] hover:-translate-y-[0.5px]'
+                        : 'bg-gradient-to-b from-[#FFFFFF] via-[#FFFBF5] to-[#FFEDD5] text-[#9A3412] border border-[#FDBA74] shadow-[0_3px_12px_-3px_rgba(234,88,12,0.32),inset_0_1px_0_rgba(255,255,255,0.92)] hover:border-[#F97316] hover:text-[#EA580C] hover:shadow-[0_6px_18px_-4px_rgba(234,88,12,0.42)] hover:-translate-y-[0.5px]'
                     }`}
                   >
                     <span
@@ -521,7 +520,7 @@ export function Header({
                         } ${
                           isActive
                             ? 'bg-white/22 text-white'
-                            : 'bg-[#EA580C]/12 text-[#C2410C] dark:bg-[#FB923C]/20 dark:text-[#FDBA74]'
+                            : 'bg-[#EA580C]/12 text-[#C2410C]'
                         }`}
                       >
                         {categoryCounts['Tümü']}
@@ -532,8 +531,8 @@ export function Header({
                         isActive
                           ? 'text-white/95'
                           : catalogMenuOpen
-                            ? 'text-[#EA580C] dark:text-[#FB923C]'
-                            : 'text-[#C2410C]/80 dark:text-[#FDBA74]/80'
+                            ? 'text-[#EA580C]'
+                            : 'text-[#C2410C]/80'
                       } ${catalogMenuOpen ? 'rotate-180' : ''}`}
                     />
                   </button>
@@ -544,19 +543,19 @@ export function Header({
                         role="menu"
                         aria-label="Ürün kategorileri"
                         onMouseLeave={() => setHoveredCategory(null)}
-                        className="rounded-3xl border border-[#FED7AA]/90 dark:border-[#3A312A] bg-[#FFFFFF] dark:bg-[#1A1A1A] overflow-hidden shadow-[0_24px_52px_-16px_rgba(15,23,42,0.24),0_8px_20px_-10px_rgba(234,88,12,0.18)]"
+                        className="rounded-3xl border border-[#FED7AA]/90 bg-[#FFFFFF] overflow-hidden shadow-[0_24px_52px_-16px_rgba(15,23,42,0.24),0_8px_20px_-10px_rgba(234,88,12,0.18)]"
                       >
                         {/* Warm inviting storefront banner header */}
-                        <div className="flex items-center justify-between gap-4 px-5 py-4 bg-gradient-to-r from-[#FFF7ED] via-[#FFEDD5]/75 to-[#FEF3C7]/55 dark:from-[#261D17] dark:via-[#221A14] dark:to-[#1F1B16] border-b border-[#FED7AA]/70 dark:border-[#342A22]">
+                        <div className="flex items-center justify-between gap-4 px-5 py-4 bg-gradient-to-r from-[#FFF7ED] via-[#FFEDD5]/75 to-[#FEF3C7]/55 border-b border-[#FED7AA]/70">
                           <div className="flex items-center gap-3 min-w-0">
                             <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#FB923C] to-[#EA580C] text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_-4px_rgba(234,88,12,0.5)]">
                               <Sparkles className="w-5 h-5" />
                             </span>
                             <div className="min-w-0">
-                              <p className="font-display text-[15px] font-bold text-[#0F172A] dark:text-white tracking-tight">
+                              <p className="font-display text-[15px] font-bold text-[#0F172A] tracking-tight">
                                 Rize Yaylalarından Yöresel Lezzetler
                               </p>
-                              <p className="text-xs text-[#7C2D12]/80 dark:text-[#D6B8A2] truncate">
+                              <p className="text-xs text-[#7C2D12]/80 truncate">
                                 Yeni hasat doğal bal, ilk hasat çay, yayla peyniri ve taptaze yöresel seçkiler
                               </p>
                             </div>
@@ -595,11 +594,11 @@ export function Header({
                                   className={`group/cat flex items-center gap-3 p-2.5 rounded-2xl text-left transition-colors duration-150 cursor-pointer border ${
                                     isSelected || isHovered
                                       ? isRizesporCat
-                                        ? 'bg-gradient-to-r from-[#ECFDF5] to-[#EFF6FF] dark:from-[#162721] dark:to-[#132030] border-[#00703C]/50 dark:border-[#34D399]/45 shadow-[0_4px_12px_-6px_rgba(0,75,155,0.32)]'
-                                        : 'bg-gradient-to-r from-[#FFF7ED] to-[#FFEDD5]/45 dark:from-[#2A2019] dark:to-[#231C16] border-[#FDBA74] dark:border-[#FB923C]/45 shadow-[0_4px_12px_-6px_rgba(234,88,12,0.28)]'
+                                        ? 'bg-gradient-to-r from-[#ECFDF5] to-[#EFF6FF] border-[#00703C]/50 shadow-[0_4px_12px_-6px_rgba(0,75,155,0.32)]'
+                                        : 'bg-gradient-to-r from-[#FFF7ED] to-[#FFEDD5]/45 border-[#FDBA74] shadow-[0_4px_12px_-6px_rgba(234,88,12,0.28)]'
                                       : isRizesporCat
-                                        ? 'border-transparent hover:bg-[#ECFDF5]/70 dark:hover:bg-[#17231E]'
-                                        : 'border-transparent hover:bg-[#FFF7ED]/70 dark:hover:bg-[#241E1A]'
+                                        ? 'border-transparent hover:bg-[#ECFDF5]/70'
+                                        : 'border-transparent hover:bg-[#FFF7ED]/70'
                                   }`}
                                 >
                                   <MenuThumbnail
@@ -612,7 +611,7 @@ export function Header({
                                         ? isRizesporCat
                                           ? 'border-[#00703C]'
                                           : 'border-[#FB923C]'
-                                        : 'border-[#E2E8F0] dark:border-[#333333] bg-[#FFF7ED] dark:bg-[#26201B]'
+                                        : 'border-[#E2E8F0] bg-[#FFF7ED]'
                                     }`}
                                     imgClassName="transition-transform duration-200 group-hover/cat:scale-105"
                                   />
@@ -623,9 +622,9 @@ export function Header({
                                         className={`text-[13.5px] font-bold truncate transition-colors ${
                                           isSelected || isHovered
                                             ? isRizesporCat
-                                              ? 'text-[#00703C] dark:text-[#86EFAC]'
-                                              : 'text-[#C2410C] dark:text-[#FDBA74]'
-                                            : 'text-[#0F172A] dark:text-[#F5F5F5]'
+                                              ? 'text-[#00703C]'
+                                              : 'text-[#C2410C]'
+                                            : 'text-[#0F172A]'
                                         }`}
                                       >
                                         {cat.name}
@@ -636,14 +635,14 @@ export function Header({
                                             ? isRizesporCat
                                               ? 'bg-gradient-to-r from-[#00703C] to-[#004B9B] text-white'
                                               : 'bg-[#EA580C] text-white'
-                                            : 'bg-[#F1F5F9] dark:bg-[#2A2A2A] text-[#64748B] dark:text-[#A3A3A3]'
+                                            : 'bg-[#F1F5F9] text-[#64748B]'
                                         }`}
                                       >
                                         {count}
                                       </span>
                                     </span>
                                     {cat.subtitle && (
-                                      <span className="block text-[11.5px] text-[#64748B] dark:text-[#A3A3A3] leading-snug mt-0.5 line-clamp-1">
+                                      <span className="block text-[11.5px] text-[#64748B] leading-snug mt-0.5 line-clamp-1">
                                         {cat.subtitle}
                                       </span>
                                     )}
@@ -658,8 +657,8 @@ export function Header({
                             <div
                               className={`hidden lg:flex flex-col justify-between p-3.5 border-l transition-colors ${
                                 hoveredCategory === 'Rizespor'
-                                  ? 'bg-[#EEF5F2] dark:bg-[#11191D] border-[#00703C]/25 dark:border-[#34D399]/20'
-                                  : 'bg-[#FFFBF7] dark:bg-[#161412] border-[#FED7AA]/50 dark:border-[#2E2620]'
+                                  ? 'bg-[#EEF5F2] border-[#00703C]/25'
+                                  : 'bg-[#FFFBF7] border-[#FED7AA]/50'
                               }`}
                             >
                               <div>
@@ -667,8 +666,8 @@ export function Header({
                                   <span
                                     className={`text-[11px] font-bold uppercase tracking-wider ${
                                       hoveredCategory === 'Rizespor'
-                                        ? 'text-[#00703C] dark:text-[#86EFAC]'
-                                        : 'text-[#C2410C] dark:text-[#FB923C]'
+                                        ? 'text-[#00703C]'
+                                        : 'text-[#C2410C]'
                                     }`}
                                   >
                                     {hoveredCategory ? hoveredCategory : 'Çok Sevilen Lezzetler'}
@@ -676,7 +675,7 @@ export function Header({
                                   <Sparkles
                                     className={`w-3.5 h-3.5 ${
                                       hoveredCategory === 'Rizespor'
-                                        ? 'text-[#00703C] dark:text-[#86EFAC]'
+                                        ? 'text-[#00703C]'
                                         : 'text-[#F97316]'
                                     }`}
                                   />
@@ -706,7 +705,7 @@ export function Header({
                                         className={`group/prod w-full flex items-center gap-2.5 p-2 rounded-xl border transition-colors duration-150 text-left cursor-pointer ${
                                           isRizesporProd
                                             ? 'rizespor-card-unified rizespor-panel-jersey-row'
-                                            : 'bg-white dark:bg-[#1F1C19] border-[#F1F5F9] dark:border-[#2E2A26] hover:border-[#FDBA74] dark:hover:border-[#FB923C]/50 hover:shadow-[0_4px_12px_-6px_rgba(234,88,12,0.28)]'
+                                            : 'bg-white border-[#F1F5F9] hover:border-[#FDBA74] hover:shadow-[0_4px_12px_-6px_rgba(234,88,12,0.28)]'
                                         }`}
                                       >
                                         <MenuThumbnail
@@ -716,8 +715,8 @@ export function Header({
                                           fallbackIcon={matchedCat?.icon}
                                           className={`w-14 h-14 rounded-lg shrink-0 border ${
                                             isRizesporProd
-                                              ? 'border-white/70 bg-white keep-light'
-                                              : 'border-[#E2E8F0]/70 dark:border-[#333333] bg-[#FFF7ED] dark:bg-[#26201B]'
+                                              ? 'border-white/70 bg-white'
+                                              : 'border-[#E2E8F0]/70 bg-[#FFF7ED]'
                                           }`}
                                           imgClassName="transition-transform duration-200 group-hover/prod:scale-105"
                                         />
@@ -732,7 +731,7 @@ export function Header({
                                                   className={`inline-block px-1.5 py-0.5 rounded text-[9.5px] font-bold ${
                                                     isRizesporProd
                                                       ? 'rizespor-badge'
-                                                      : 'bg-[#FFF7ED] dark:bg-[#FB923C]/15 text-[#EA580C] dark:text-[#FDBA74]'
+                                                      : 'bg-[#FFF7ED] text-[#EA580C]'
                                                   }`}
                                                 >
                                                   {product.badge}
@@ -744,7 +743,7 @@ export function Header({
                                             className={`text-xs font-semibold line-clamp-2 leading-tight transition-colors ${
                                               isRizesporProd
                                                 ? 'text-white group-hover/prod:text-[#86EFAC]'
-                                                : 'text-[#0F172A] dark:text-[#F5F5F5] group-hover/prod:text-[#EA580C] dark:group-hover/prod:text-[#FDBA74]'
+                                                : 'text-[#0F172A] group-hover/prod:text-[#EA580C]'
                                             }`}
                                           >
                                             {product.title}
@@ -756,7 +755,7 @@ export function Header({
                                                 className={`text-[12.5px] font-bold tabular-nums mt-1 ${
                                                   isRizesporProd
                                                     ? 'text-[#86EFAC]'
-                                                    : 'text-[#EA580C] dark:text-[#FB923C]'
+                                                    : 'text-[#EA580C]'
                                                 }`}
                                               >
                                                 {range.hasRange
@@ -781,7 +780,7 @@ export function Header({
                                 className={`mt-3 w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                                   hoveredCategory === 'Rizespor'
                                     ? 'bg-gradient-to-r from-[#00703C] to-[#004B9B] text-white hover:brightness-110'
-                                    : 'text-[#C2410C] dark:text-[#FDBA74] bg-[#FFEDD5]/70 dark:bg-[#FB923C]/15 hover:bg-[#EA580C] hover:text-white'
+                                    : 'text-[#C2410C] bg-[#FFEDD5]/70 hover:bg-[#EA580C] hover:text-white'
                                 }`}
                               >
                                 <span>
@@ -794,17 +793,17 @@ export function Header({
                         </div>
 
                         {/* Appetizing Shopping Trust Footer */}
-                        <div className="flex items-center justify-between gap-3 px-5 py-2.5 bg-[#F8FAFC] dark:bg-[#141414] border-t border-[#E2E8F0]/80 dark:border-[#2A2A2A] text-[11.5px] text-[#475569] dark:text-[#A3A3A3]">
+                        <div className="flex items-center justify-between gap-3 px-5 py-2.5 bg-[#F8FAFC] border-t border-[#E2E8F0]/80 text-[11.5px] text-[#475569]">
                           <span className="inline-flex items-center gap-1.5 font-medium">
                             <Truck className="w-3.5 h-3.5 text-[#EA580C]" />
                             <span>
-                              <strong className="text-[#0F172A] dark:text-white">
+                              <strong className="text-[#0F172A]">
                                 {formatTRY(FREE_SHIPPING_THRESHOLD)}
                               </strong>{' '}
                               ve üzeri siparişlerde ücretsiz kargo
                             </span>
                           </span>
-                          <span className="hidden sm:inline text-[#64748B] dark:text-[#8E8E8E]">
+                          <span className="hidden sm:inline text-[#64748B]">
                             Doğrudan Rize üreticilerinden taze gönderim
                           </span>
                         </div>
@@ -830,7 +829,7 @@ export function Header({
                   } ${
                     isActive
                       ? 'text-white'
-                      : 'bg-gradient-to-b from-[#FFFFFF] via-[#FFF5F7] to-[#FFE4E6] dark:from-[#2B1A20] dark:via-[#25171C] dark:to-[#1F1317] text-[#9F1239] dark:text-[#FECDD3] border border-[#FDA4AF] dark:border-[#FB7185]/45 shadow-[0_3px_12px_-3px_rgba(190,18,60,0.26),inset_0_1px_0_rgba(255,255,255,0.92)] dark:shadow-[0_3px_12px_-3px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(251,113,133,0.16)] hover:border-[#E11D48] hover:text-[#BE123C] dark:hover:text-white hover:shadow-[0_6px_18px_-4px_rgba(190,18,60,0.38)] hover:-translate-y-[0.5px]'
+                      : 'bg-gradient-to-b from-[#FFFFFF] via-[#FFF5F7] to-[#FFE4E6] text-[#9F1239] border border-[#FDA4AF] shadow-[0_3px_12px_-3px_rgba(190,18,60,0.26),inset_0_1px_0_rgba(255,255,255,0.92)] hover:border-[#E11D48] hover:text-[#BE123C] hover:shadow-[0_6px_18px_-4px_rgba(190,18,60,0.38)] hover:-translate-y-[0.5px]'
                   }`}
                 >
                   <span
@@ -861,7 +860,7 @@ export function Header({
                 } ${
                   isActive
                     ? 'text-white font-semibold'
-                    : 'text-[#334155] dark:text-[#E5E5E5] hover:text-[#C2410C] dark:hover:text-[#FDBA74]'
+                    : 'text-[#334155] hover:text-[#C2410C]'
                 }`}
               >
                 <span
@@ -884,8 +883,8 @@ export function Header({
             className={`relative z-10 flex items-center rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               searchOpen
                 ? isRizesporTheme
-                  ? 'bg-white dark:bg-[#18181B] border border-[#00703C]/50 dark:border-[#34D399]/40 shadow-[0_2px_10px_-3px_rgba(0,75,155,0.25)] pl-3 pr-1 py-0.5 gap-1.5'
-                  : 'bg-white dark:bg-[#18181B] border border-[#FDBA74] dark:border-[#404040] shadow-[0_2px_10px_-3px_rgba(234,88,12,0.22)] pl-3 pr-1 py-0.5 gap-1.5'
+                  ? 'bg-white border border-[#00703C]/50 shadow-[0_2px_10px_-3px_rgba(0,75,155,0.25)] pl-3 pr-1 py-0.5 gap-1.5'
+                  : 'bg-white border border-[#FDBA74] shadow-[0_2px_10px_-3px_rgba(234,88,12,0.22)] pl-3 pr-1 py-0.5 gap-1.5'
                 : 'bg-transparent border border-transparent'
             }`}
           >
@@ -904,7 +903,7 @@ export function Header({
                 placeholder="Bal, çay, peynir ara..."
                 aria-label="Ürün ara"
                 tabIndex={searchOpen ? 0 : -1}
-                className="w-full min-w-0 bg-transparent text-[13px] text-[#0F172A] dark:text-[#F5F5F5] placeholder:text-[#94A3B8] focus:outline-none py-1"
+                className="w-full min-w-0 bg-transparent text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none py-1"
               />
               {localSearch && (
                 <button
@@ -914,7 +913,7 @@ export function Header({
                     searchInputRef.current?.focus();
                   }}
                   aria-label="Arama metnini temizle"
-                  className="p-0.5 text-[#94A3B8] hover:text-[#475569] dark:hover:text-[#E5E5E5] cursor-pointer shrink-0"
+                  className="p-0.5 text-[#94A3B8] hover:text-[#475569] cursor-pointer shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -939,7 +938,7 @@ export function Header({
                   type="button"
                   onClick={handleCloseSearch}
                   aria-label="Aramayı kapat"
-                  className="w-6 h-6 rounded-full text-[#64748B] hover:text-[#0F172A] dark:text-[#A3A3A3] dark:hover:text-white hover:bg-[#F1F5F9] dark:hover:bg-[#27272A] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  className="w-6 h-6 rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -950,9 +949,9 @@ export function Header({
                 onClick={handleOpenSearch}
                 aria-label="Arama çubuğunu aç"
                 aria-expanded={false}
-                className="inline-flex items-center gap-2 pl-2 pr-4 py-1.5 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 cursor-pointer text-[#334155] dark:text-[#E5E5E5] hover:text-[#C2410C] dark:hover:text-[#FDBA74] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
+                className="inline-flex items-center gap-2 pl-2 pr-4 py-1.5 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 cursor-pointer text-[#334155] hover:text-[#C2410C] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
               >
-                <span className="w-6 h-6 rounded-full inline-flex items-center justify-center bg-[#E0F2FE] text-[#0284C7] dark:bg-[#38BDF8]/15 dark:text-[#38BDF8] transition-colors duration-200">
+                <span className="w-6 h-6 rounded-full inline-flex items-center justify-center bg-[#E0F2FE] text-[#0284C7] transition-colors duration-200">
                   <Search className="w-3.5 h-3.5" />
                 </span>
                 <span>Ara</span>
@@ -961,11 +960,8 @@ export function Header({
           </form>
         </nav>
 
-        {/* Zone 3: Theme switcher + Auth CTA + Cart pill button + Mobile menu trigger */}
+        {/* Zone 3: Auth CTA + Cart pill button + Mobile menu trigger */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <div className="hidden lg:block">
-            <ThemeToggle />
-          </div>
           {!isLoggedIn && onOpenAuth && (
             <button
               type="button"
@@ -976,8 +972,8 @@ export function Header({
               aria-label="Giriş Yap veya Kayıt Ol"
               className={`btn-outline-accent rounded-full inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-[38px] sm:px-3.5 text-xs sm:text-[13px] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
                 isRizesporTheme
-                  ? 'focus-visible:ring-[#00703C] dark:focus-visible:ring-[#34D399] dark:focus-visible:ring-offset-[#0E1418]'
-                  : 'focus-visible:ring-[#EA580C] dark:focus-visible:ring-offset-[#121212]'
+                  ? 'focus-visible:ring-[#00703C]'
+                  : 'focus-visible:ring-[#EA580C]'
               }`}
             >
               <LogIn className="w-4 h-4 shrink-0" />
@@ -1000,14 +996,14 @@ export function Header({
             aria-current={activeView === 'cart' ? 'page' : undefined}
             className={`btn-dark inline-flex items-center justify-center gap-1.5 sm:gap-2 h-8 sm:h-[38px] pl-2.5 sm:pl-4 pr-1.5 sm:pr-2.5 text-xs sm:text-sm whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
               isRizesporTheme
-                ? `focus-visible:ring-[#00703C] dark:focus-visible:ring-[#34D399] dark:focus-visible:ring-offset-[#0E1418] ${
+                ? `focus-visible:ring-[#00703C] ${
                     activeView === 'cart'
-                      ? 'ring-2 ring-[#00703C] dark:ring-[#34D399] ring-offset-2 dark:ring-offset-[#0E1418]'
+                      ? 'ring-2 ring-[#00703C] ring-offset-2'
                       : ''
                   }`
-                : `focus-visible:ring-[#EA580C] dark:focus-visible:ring-offset-[#121212] ${
+                : `focus-visible:ring-[#EA580C] ${
                     activeView === 'cart'
-                      ? 'ring-2 ring-[#EA580C] ring-offset-2 dark:ring-offset-[#121212]'
+                      ? 'ring-2 ring-[#EA580C] ring-offset-2'
                       : ''
                   }`
             }`}
@@ -1032,11 +1028,11 @@ export function Header({
             className={`lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full border shadow-xs flex items-center justify-center cursor-pointer transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
               isRizesporTheme
                 ? mobileOpen
-                  ? 'bg-gradient-to-r from-[#00703C] to-[#004B9B] border-[#005A34] text-white dark:border-[#34D399]/60 focus-visible:ring-[#00703C] dark:focus-visible:ring-offset-[#0E1418]'
-                  : 'bg-[#ECFDF5] border-[#00703C]/35 text-[#006635] hover:bg-[#D1FAE5] dark:bg-[#13221C] dark:border-[#34D399]/35 dark:text-[#86EFAC] dark:hover:bg-[#193026] focus-visible:ring-[#00703C] dark:focus-visible:ring-offset-[#0E1418]'
+                  ? 'bg-gradient-to-r from-[#00703C] to-[#004B9B] border-[#005A34] text-white focus-visible:ring-[#00703C]'
+                  : 'bg-[#ECFDF5] border-[#00703C]/35 text-[#006635] hover:bg-[#D1FAE5] focus-visible:ring-[#00703C]'
                 : mobileOpen
-                  ? 'bg-gradient-to-b from-[#F97316] to-[#EA580C] border-[#EA580C] text-white focus-visible:ring-[#EA580C] dark:focus-visible:ring-offset-[#121212]'
-                  : 'bg-[#FFF5EB] border-[#FED7AA] text-[#C2410C] hover:bg-[#FFEDD5] dark:bg-[#241C16] dark:border-[#FB923C]/35 dark:text-[#FDBA74] dark:hover:bg-[#2E2219] focus-visible:ring-[#EA580C] dark:focus-visible:ring-offset-[#121212]'
+                  ? 'bg-gradient-to-b from-[#F97316] to-[#EA580C] border-[#EA580C] text-white focus-visible:ring-[#EA580C]'
+                  : 'bg-[#FFF5EB] border-[#FED7AA] text-[#C2410C] hover:bg-[#FFEDD5] focus-visible:ring-[#EA580C]'
             }`}
           >
             {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -1048,10 +1044,10 @@ export function Header({
       {mobileOpen && (
         <nav
           aria-label="Mobil gezinme"
-          className={`lg:hidden border-t backdrop-blur-xl px-4 py-3 shadow-[0_12px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_12px_28px_-12px_rgba(0,0,0,0.55)] ${
+          className={`lg:hidden border-t backdrop-blur-xl px-4 py-3 shadow-[0_12px_24px_-12px_rgba(15,23,42,0.12)] ${
             isRizesporTheme
-              ? 'border-[#00703C]/20 dark:border-[#34D399]/20 bg-[#EEF5F2]/96 dark:bg-[#0E1418]/96'
-              : 'border-[#FED7AA]/65 dark:border-[#2E2E2E] bg-[#FEFCFA]/96 dark:bg-[#161616]/96'
+              ? 'border-[#00703C]/20 bg-[#EEF5F2]/96'
+              : 'border-[#FED7AA]/65 bg-[#FEFCFA]/96'
           }`}
         >
           <div className="grid grid-cols-1 gap-1">
@@ -1131,7 +1127,7 @@ export function Header({
                                     ? 'bg-gradient-to-r from-[#00703C] to-[#004B9B] text-white font-semibold'
                                     : 'bg-[#FFF7ED] text-[#EA580C] font-semibold'
                                   : isRizesporCat
-                                    ? 'text-[#00703C] dark:text-[#86EFAC] hover:bg-[#ECFDF5] dark:hover:bg-[#17231E]'
+                                    ? 'text-[#00703C] hover:bg-[#ECFDF5]'
                                     : 'text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A]'
                               }`}
                             >
@@ -1165,7 +1161,7 @@ export function Header({
                     className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold border transition-colors cursor-pointer text-left ${
                       isActive
                         ? 'bg-[#BE123C] border-[#BE123C] text-white'
-                        : 'bg-gradient-to-r from-[#FFF1F2] to-[#FFE4E6]/75 dark:from-[#2A191F] dark:to-[#22151A] border-[#FECDD3] dark:border-[#5E2A38] text-[#9F1239] dark:text-[#FECDD3]'
+                        : 'bg-gradient-to-r from-[#FFF1F2] to-[#FFE4E6]/75 border-[#FECDD3] text-[#9F1239]'
                     }`}
                   >
                     <span className="inline-flex items-center gap-3 min-w-0">
@@ -1182,7 +1178,7 @@ export function Header({
                     </span>
                     <span
                       className={`text-[11px] font-medium whitespace-nowrap ${
-                        isActive ? 'text-white/90' : 'text-[#BE123C] dark:text-[#FDA4AF]'
+                        isActive ? 'text-white/90' : 'text-[#BE123C]'
                       }`}
                     >
                       Destek Projesi
@@ -1230,14 +1226,6 @@ export function Header({
               <span>Giriş Yap / Kayıt Ol</span>
             </button>
           )}
-          <div
-            className={`mt-3 pt-3 border-t ${
-              isRizesporTheme ? 'border-[#00703C]/20 dark:border-[#34D399]/20' : 'border-[#E2E8F0]'
-            }`}
-          >
-            <p className="text-[11px] font-medium text-[#64748B] px-1 mb-2">Görünüm Modu</p>
-            <ThemeSegmentedControl />
-          </div>
         </nav>
       )}
     </header>

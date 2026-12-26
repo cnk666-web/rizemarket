@@ -47,30 +47,30 @@ export function LiveViewersIndicator({
   const textColor = isQuiet
     ? isDarkSurface
       ? 'text-white/55'
-      : 'text-[#94A3B8] dark:text-[#64748B]'
+      : 'text-[#94A3B8]'
     : isHot
       ? isDarkSurface
         ? 'text-[#FDE68A]'
         : tone === 'rose'
-          ? 'text-[#BE123C] dark:text-[#FDA4AF]'
-          : 'text-[#EA580C] dark:text-[#FB923C]'
+          ? 'text-[#BE123C]'
+          : 'text-[#EA580C]'
       : isDarkSurface
         ? 'text-white/85'
-        : 'text-[#475569] dark:text-[#CBD5E1]';
+        : 'text-[#475569]';
 
   const numberColor = isQuiet
     ? isDarkSurface
       ? 'text-white/75'
-      : 'text-[#64748B] dark:text-[#94A3B8]'
+      : 'text-[#64748B]'
     : isHot
       ? isDarkSurface
         ? 'text-[#FEF08A]'
         : tone === 'rose'
-          ? 'text-[#BE123C] dark:text-[#FDA4AF]'
-          : 'text-[#EA580C] dark:text-[#FB923C]'
+          ? 'text-[#BE123C]'
+          : 'text-[#EA580C]'
       : isDarkSurface
         ? 'text-white'
-        : 'text-[#0F172A] dark:text-[#F8FAFC]';
+        : 'text-[#0F172A]';
 
   // Compositor-only subtle settle motion (<= 200ms feel) when count shifts
   const numberMotionClass =

@@ -171,7 +171,7 @@ function EditorialPhoto({
   if (failed) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-[#F1F5F9] dark:bg-[#242424] text-[#475569] dark:text-[#A3A3A3] p-6 text-center ${className}`}
+        className={`flex flex-col items-center justify-center bg-[#F1F5F9] text-[#475569] p-6 text-center ${className}`}
       >
         <Store className="w-8 h-8 mb-2 text-[#EA580C] opacity-80" />
         <span className="text-xs font-medium">{alt}</span>
@@ -332,31 +332,31 @@ export function AboutView({
   return (
     <div className="max-w-[1280px] mx-auto px-5 md:px-10 py-6 md:py-10 space-y-12 md:space-y-16">
       {/* 1. Editorial Split Hero */}
-      <section className="rounded-3xl border border-[#E2E8F0] dark:border-[#2E2E2E] bg-[#FFFFFF] dark:bg-[#1C1C1C] overflow-hidden shadow-[0_18px_44px_-28px_rgba(15,23,42,0.16)]">
+      <section className="rounded-3xl border border-[#E2E8F0] bg-[#FFFFFF] overflow-hidden shadow-[0_18px_44px_-28px_rgba(15,23,42,0.16)]">
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           <div className="lg:col-span-6 p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-6">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#EA580C] dark:text-[#FB923C]">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#EA580C]">
               <span>Rizeden.net Hikâyemiz</span>
               <span aria-hidden="true" className="text-[#94A3B8]">
                 ·
               </span>
-              <span className="text-[#64748B] dark:text-[#A3A3A3]">
+              <span className="text-[#64748B]">
                 Rize Merkez’den Doğrudan Gönderim
               </span>
             </div>
 
             <div className="space-y-4">
-              <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#0F172A] dark:text-[#F5F5F5] leading-[1.12]">
+              <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#0F172A] leading-[1.12]">
                 {heroTitle}
               </h1>
-              <p className="text-[15px] sm:text-base font-medium text-[#334155] dark:text-[#D4D4D4] leading-relaxed max-w-xl">
+              <p className="text-[15px] sm:text-base font-medium text-[#334155] leading-relaxed max-w-xl">
                 {heroLead}
               </p>
               <div className="space-y-3 pt-1">
                 {storyParagraphs.map((paragraph, index) => (
                   <p
                     key={index}
-                    className="text-[14.5px] sm:text-[15px] text-[#475569] dark:text-[#A3A3A3] leading-relaxed max-w-xl"
+                    className="text-[14.5px] sm:text-[15px] text-[#475569] leading-relaxed max-w-xl"
                   >
                     {paragraph}
                   </p>
@@ -383,13 +383,13 @@ export function AboutView({
               </button>
             </div>
 
-            <p className="text-xs text-[#64748B] dark:text-[#A3A3A3] pt-1">
+            <p className="text-xs text-[#64748B] pt-1">
               Katkısız yayla üretimi · Buz akülü soğuk zincir · Kapıda ödeme ve kart güvencesi
               {cmsAbout?.updatedAtLabel ? ` · Güncelleme: ${cmsAbout.updatedAtLabel}` : ''}
             </p>
           </div>
 
-          <div className="lg:col-span-6 relative min-h-[300px] sm:min-h-[380px] lg:min-h-[480px] bg-[#F1F5F9] dark:bg-[#242424]">
+          <div className="lg:col-span-6 relative min-h-[300px] sm:min-h-[380px] lg:min-h-[480px] bg-[#F1F5F9]">
             <EditorialPhoto
               src={HERO_IMAGE_URL}
               alt="Rize çay bahçeleri ve yöresel kahvaltı sofrası"
@@ -411,15 +411,15 @@ export function AboutView({
           {stats.map((stat) => (
             <div
               key={stat.label}
-              className="rounded-2xl border border-[#E2E8F0] dark:border-[#2E2E2E] bg-[#FFFFFF] dark:bg-[#1C1C1C] p-6 space-y-1.5"
+              className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 space-y-1.5"
             >
-              <p className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#EA580C] dark:text-[#FB923C] tabular-nums">
+              <p className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#EA580C] tabular-nums">
                 {stat.value}
               </p>
-              <p className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F5]">
+              <p className="text-sm font-semibold text-[#0F172A]">
                 {stat.label}
               </p>
-              <p className="text-xs text-[#64748B] dark:text-[#A3A3A3] leading-relaxed">
+              <p className="text-xs text-[#64748B] leading-relaxed">
                 {stat.detail}
               </p>
             </div>
@@ -431,12 +431,12 @@ export function AboutView({
       <section className="space-y-6" aria-labelledby="about-sourcing-heading">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <p className="text-xs font-medium text-[#EA580C] dark:text-[#FB923C]">
+            <p className="text-xs font-medium text-[#EA580C]">
               Tedarik Haritamız · Rize’nin Dört Bir Yanından
             </p>
             <h2
               id="about-sourcing-heading"
-              className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F5F5F5]"
+              className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A]"
             >
               Her lezzetin kendi yaylası, her ürünün kendi ustası var.
             </h2>
@@ -444,7 +444,7 @@ export function AboutView({
           <button
             type="button"
             onClick={onExplore}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#EA580C] dark:text-[#FB923C] hover:text-[#C2410C] transition-colors cursor-pointer whitespace-nowrap self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#EA580C] hover:text-[#C2410C] transition-colors cursor-pointer whitespace-nowrap self-start sm:self-auto"
           >
             <span>Tüm kataloğu gör</span>
             <ArrowRight className="w-4 h-4 shrink-0" />
@@ -457,9 +457,9 @@ export function AboutView({
               key={item.id}
               type="button"
               onClick={() => handleRegionClick(item.category)}
-              className="group text-left rounded-2xl border border-[#E2E8F0] dark:border-[#2E2E2E] bg-[#FFFFFF] dark:bg-[#1C1C1C] overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FDBA74] dark:hover:border-[#FB923C]/50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
+              className="group text-left rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:border-[#FDBA74] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
             >
-              <div className="aspect-[4/3] w-full overflow-hidden bg-[#F1F5F9] dark:bg-[#242424]">
+              <div className="aspect-[4/3] w-full overflow-hidden bg-[#F1F5F9]">
                 <EditorialPhoto
                   src={item.image}
                   alt={item.alt}
@@ -468,19 +468,19 @@ export function AboutView({
               </div>
               <div className="p-5 flex flex-col flex-1 justify-between space-y-4">
                 <div className="space-y-2">
-                  <p className="text-xs text-[#64748B] dark:text-[#A3A3A3]">
+                  <p className="text-xs text-[#64748B]">
                     <span>{item.region}</span>
                     <span aria-hidden="true"> · </span>
                     <span>{item.altitude}</span>
                   </p>
-                  <h3 className="font-display text-base font-semibold text-[#0F172A] dark:text-[#F5F5F5] group-hover:text-[#EA580C] dark:group-hover:text-[#FB923C] transition-colors">
+                  <h3 className="font-display text-base font-semibold text-[#0F172A] group-hover:text-[#EA580C] transition-colors">
                     {item.title}
                   </h3>
-                  <p className="text-[13px] text-[#475569] dark:text-[#A3A3A3] leading-relaxed">
+                  <p className="text-[13px] text-[#475569] leading-relaxed">
                     {item.summary}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#EA580C]">
                   <span>{item.category} seçkisine git</span>
                   <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </span>
@@ -492,11 +492,11 @@ export function AboutView({
 
       {/* 4. Cold Chain & Freshness Quality Process */}
       <section
-        className="rounded-3xl border border-[#E2E8F0] dark:border-[#2E2E2E] bg-[#FFFFFF] dark:bg-[#1C1C1C] overflow-hidden"
+        className="rounded-3xl border border-[#E2E8F0] bg-[#FFFFFF] overflow-hidden"
         aria-labelledby="about-coldchain-heading"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-          <div className="lg:col-span-5 relative min-h-[260px] sm:min-h-[320px] bg-[#F1F5F9] dark:bg-[#242424]">
+          <div className="lg:col-span-5 relative min-h-[260px] sm:min-h-[320px] bg-[#F1F5F9]">
             <EditorialPhoto
               src={COLD_CHAIN_IMAGE}
               alt="Buz akülü ve termal kutulu soğuk zincir paketleme süreci"
@@ -512,24 +512,24 @@ export function AboutView({
 
           <div className="lg:col-span-7 p-7 sm:p-10 space-y-7 flex flex-col justify-center">
             <div className="space-y-2">
-              <p className="text-xs font-medium text-[#EA580C] dark:text-[#FB923C]">
+              <p className="text-xs font-medium text-[#EA580C]">
                 Soğuk Zincir & Tazelik Standardımız
               </p>
               <h2
                 id="about-coldchain-heading"
-                className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F5F5F5]"
+                className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A]"
               >
                 Rize’deki tazeliğini kapınıza kadar koruyoruz.
               </h2>
             </div>
 
-            <div className="divide-y divide-[#E2E8F0] dark:divide-[#2E2E2E]">
+            <div className="divide-y divide-[#E2E8F0]">
               {COLD_CHAIN_STEPS.map((item) => (
                 <div key={item.step} className="py-4 first:pt-0 last:pb-0 space-y-1.5">
-                  <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F5]">
+                  <h3 className="text-sm font-semibold text-[#0F172A]">
                     {item.step}
                   </h3>
-                  <p className="text-[13.5px] text-[#475569] dark:text-[#A3A3A3] leading-relaxed">
+                  <p className="text-[13.5px] text-[#475569] leading-relaxed">
                     {item.body}
                   </p>
                 </div>
@@ -560,22 +560,22 @@ export function AboutView({
 
       {/* 5. Women Entrepreneurs Project Bridge Band */}
       <section
-        className="rounded-3xl border border-[#FECDD3]/90 dark:border-[#3F292E] bg-gradient-to-br from-[#FFF8F6] via-[#FFFFFF] to-[#FFF1F2]/75 dark:from-[#1B1618] dark:via-[#1C1C1C] dark:to-[#22161A] overflow-hidden"
+        className="rounded-3xl border border-[#FECDD3]/90 bg-gradient-to-br from-[#FFF8F6] via-[#FFFFFF] to-[#FFF1F2]/75 overflow-hidden"
         aria-labelledby="about-women-heading"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           <div className="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-center space-y-4">
-            <p className="inline-flex items-center gap-2 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
+            <p className="inline-flex items-center gap-2 text-xs font-semibold text-[#BE123C]">
               <HandHeart className="w-4 h-4 shrink-0" />
               <span>Kadın Emeği Destek Projesi · Doğrudan Peşin Alım</span>
             </p>
             <h2
               id="about-women-heading"
-              className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A] dark:text-[#F5F5F5]"
+              className="font-display text-2xl sm:text-3xl font-bold text-[#0F172A]"
             >
               Rize’deki girişimci kadınların emeğini doğrudan satın alıyoruz.
             </h2>
-            <p className="text-[14.5px] text-[#475569] dark:text-[#CBD5E1] leading-relaxed max-w-2xl">
+            <p className="text-[14.5px] text-[#475569] leading-relaxed max-w-2xl">
               El dokuma Feretiko tezgâhlarından ev yapımı yayla reçellerine, Laz böreğinden organik
               çay bahçelerine kadar bölgedeki kadın üreticilerin ürünlerini konsinye bekletmeden
               alıyor, tüm paketleme ve soğuk zincir lojistiğini Rizeden.net olarak üstleniyoruz.
@@ -592,7 +592,7 @@ export function AboutView({
             </div>
           </div>
 
-          <div className="lg:col-span-5 relative min-h-[240px] bg-[#FFF1F2] dark:bg-[#241B1E]">
+          <div className="lg:col-span-5 relative min-h-[240px] bg-[#FFF1F2]">
             <EditorialPhoto
               src={WOMEN_PROJECT_IMAGE}
               alt="Rize’de yöresel üretim yapan girişimci kadınlar"
@@ -606,15 +606,15 @@ export function AboutView({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-8 items-start">
         <div className="lg:col-span-7 space-y-4">
           <div className="space-y-1">
-            <p className="text-xs font-medium text-[#EA580C] dark:text-[#FB923C]">
+            <p className="text-xs font-medium text-[#EA580C]">
               Merak Edilenler
             </p>
-            <h2 className="font-display text-2xl font-bold text-[#0F172A] dark:text-[#F5F5F5]">
+            <h2 className="font-display text-2xl font-bold text-[#0F172A]">
               Sıkça Sorulan Sorular
             </h2>
           </div>
 
-          <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#2E2E2E] bg-[#FFFFFF] dark:bg-[#1C1C1C] divide-y divide-[#E2E8F0] dark:divide-[#2E2E2E] overflow-hidden">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] divide-y divide-[#E2E8F0] overflow-hidden">
             {faqs.map((faq, idx) => {
               const isOpen = openFaqIndex === idx;
               return (
@@ -623,9 +623,9 @@ export function AboutView({
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaqIndex(isOpen ? -1 : idx)}
-                    className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-[#F8FAFC] dark:hover:bg-[#262626] transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
                   >
-                    <span className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F5]">
+                    <span className="text-sm font-semibold text-[#0F172A]">
                       {faq.question}
                     </span>
                     <ChevronDown
@@ -635,7 +635,7 @@ export function AboutView({
                     />
                   </button>
                   {isOpen && (
-                    <div className="px-5 pb-4 text-[13.5px] text-[#475569] dark:text-[#A3A3A3] leading-relaxed">
+                    <div className="px-5 pb-4 text-[13.5px] text-[#475569] leading-relaxed">
                       {faq.answer}
                     </div>
                   )}
@@ -645,28 +645,28 @@ export function AboutView({
           </div>
         </div>
 
-        <aside className="lg:col-span-5 rounded-2xl border border-[#E2E8F0] dark:border-[#2E2E2E] bg-[#FFFFFF] dark:bg-[#1C1C1C] p-6 sm:p-7 space-y-5">
+        <aside className="lg:col-span-5 rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 sm:p-7 space-y-5">
           <div className="space-y-1">
-            <p className="text-xs font-medium text-[#EA580C] dark:text-[#FB923C]">
+            <p className="text-xs font-medium text-[#EA580C]">
               Rize Merkez Sevkiyat & Destek
             </p>
-            <h2 className="font-display text-xl font-bold text-[#0F172A] dark:text-[#F5F5F5]">
+            <h2 className="font-display text-xl font-bold text-[#0F172A]">
               Bize Ulaşın
             </h2>
-            <p className="text-xs text-[#64748B] dark:text-[#A3A3A3] leading-relaxed">
+            <p className="text-xs text-[#64748B] leading-relaxed">
               Toptan hediye sepeti, kurumsal gönderim veya ürün seçimi hakkında ekibimizle doğrudan
               iletişime geçebilirsiniz.
             </p>
           </div>
 
-          <div className="space-y-3.5 text-sm text-[#334155] dark:text-[#D4D4D4] border-t border-[#E2E8F0] dark:border-[#2E2E2E] pt-4">
+          <div className="space-y-3.5 text-sm text-[#334155] border-t border-[#E2E8F0] pt-4">
             <div className="flex items-start gap-3">
               <MapPin className="w-4 h-4 text-[#EA580C] mt-0.5 shrink-0" />
               <div>
-                <p className="text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F5]">
+                <p className="text-xs font-semibold text-[#0F172A]">
                   Paketleme & Sevkiyat Noktası
                 </p>
-                <p className="text-xs text-[#475569] dark:text-[#A3A3A3] mt-0.5">
+                <p className="text-xs text-[#475569] mt-0.5">
                   {storeSettings.contactAddress || 'Merkez Mahallesi, Atatürk Caddesi No:53, Rize'}
                 </p>
               </div>
@@ -676,12 +676,12 @@ export function AboutView({
               <div className="flex items-start gap-3">
                 <Phone className="w-4 h-4 text-[#EA580C] mt-0.5 shrink-0" />
                 <div>
-                  <p className="text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F5]">
+                  <p className="text-xs font-semibold text-[#0F172A]">
                     Müşteri Destek Hattı
                   </p>
                   <a
                     href={`tel:${storeSettings.contactPhone.replace(/[^+\d]/g, '')}`}
-                    className="text-xs text-[#475569] dark:text-[#A3A3A3] hover:text-[#EA580C] transition-colors mt-0.5 inline-block tabular-nums"
+                    className="text-xs text-[#475569] hover:text-[#EA580C] transition-colors mt-0.5 inline-block tabular-nums"
                   >
                     {storeSettings.contactPhone}
                   </a>
@@ -692,12 +692,12 @@ export function AboutView({
             <div className="flex items-start gap-3">
               <Mail className="w-4 h-4 text-[#EA580C] mt-0.5 shrink-0" />
               <div>
-                <p className="text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F5]">
+                <p className="text-xs font-semibold text-[#0F172A]">
                   E-Posta
                 </p>
                 <a
                   href={`mailto:${storeSettings.contactEmail || 'destek@rizeden.net'}`}
-                  className="text-xs text-[#475569] dark:text-[#A3A3A3] hover:text-[#EA580C] transition-colors mt-0.5 inline-block"
+                  className="text-xs text-[#475569] hover:text-[#EA580C] transition-colors mt-0.5 inline-block"
                 >
                   {storeSettings.contactEmail || 'destek@rizeden.net'}
                 </a>
@@ -707,17 +707,17 @@ export function AboutView({
             <div className="flex items-start gap-3">
               <Clock className="w-4 h-4 text-[#EA580C] mt-0.5 shrink-0" />
               <div>
-                <p className="text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F5]">
+                <p className="text-xs font-semibold text-[#0F172A]">
                   Çalışma Saatleri
                 </p>
-                <p className="text-xs text-[#475569] dark:text-[#A3A3A3] mt-0.5">
+                <p className="text-xs text-[#475569] mt-0.5">
                   Hafta içi 09:00 – 18:00 · Cumartesi 09:30 – 14:00
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="border-t border-[#E2E8F0] dark:border-[#2E2E2E] pt-4 flex flex-wrap items-center gap-2.5">
+          <div className="border-t border-[#E2E8F0] pt-4 flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={onOpenAdvisor}

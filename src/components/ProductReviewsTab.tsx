@@ -394,7 +394,7 @@ export function ProductReviewsTab({
                   >
                     <MapPin
                       className={`w-3 h-3 shrink-0 ${
-                        isRizespor ? 'text-[#00703C] dark:text-[#6EE7B7]' : 'text-[#EA580C]'
+                        isRizespor ? 'text-[#00703C]' : 'text-[#EA580C]'
                       }`}
                     />
                     <span>{review.city}</span>
@@ -404,7 +404,7 @@ export function ProductReviewsTab({
                   <span
                     className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${
                       isRizespor
-                        ? 'bg-[#ECFDF5] dark:bg-[#00703C]/20 border-[#00703C]/30 text-[#006635] dark:text-[#86EFAC]'
+                        ? 'bg-[#ECFDF5] border-[#00703C]/30 text-[#006635]'
                         : 'bg-[#FFF7ED] border-[#FED7AA] text-[#EA580C]'
                     }`}
                   >
@@ -417,7 +417,7 @@ export function ProductReviewsTab({
               <div className="flex items-center gap-2 mt-0.5">
                 <div
                   className={`flex items-center gap-0.5 ${
-                    isRizespor ? 'text-[#D97706] dark:text-[#FBBF24]' : 'text-[#EA580C]'
+                    isRizespor ? 'text-[#D97706]' : 'text-[#EA580C]'
                   }`}
                 >
                   {[1, 2, 3, 4, 5].map((star) => (
@@ -471,7 +471,7 @@ export function ProductReviewsTab({
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
               isHelpful
                 ? isRizespor
-                  ? 'bg-[#ECFDF5] dark:bg-[#00703C]/20 border-[#00703C]/35 text-[#006635] dark:text-[#86EFAC]'
+                  ? 'bg-[#ECFDF5] border-[#00703C]/35 text-[#006635]'
                   : 'bg-[#FFF7ED] border-[#FED7AA] text-[#EA580C]'
                 : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#475569] hover:text-[#0F172A]'
             }`}
@@ -538,7 +538,7 @@ export function ProductReviewsTab({
               className={
                 isRizespor
                   ? 'rizespor-jersey-surface border-b border-white/15 shrink-0'
-                  : 'flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-[#E2E8F0] bg-[#FFF7ED]/70 dark:bg-[#242424] shrink-0'
+                  : 'flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-[#E2E8F0] bg-[#FFF7ED]/70 shrink-0'
               }
             >
               <div
@@ -593,7 +593,7 @@ export function ProductReviewsTab({
                   </div>
                   <div
                     className={`flex items-center gap-0.5 ${
-                      isRizespor ? 'text-[#D97706] dark:text-[#FBBF24]' : 'text-[#EA580C]'
+                      isRizespor ? 'text-[#D97706]' : 'text-[#EA580C]'
                     }`}
                     aria-label={`Ortalama puan ${stats.avg.toFixed(1)}`}
                   >
@@ -627,7 +627,7 @@ export function ProductReviewsTab({
                           <Star
                             className={`w-3 h-3 ${
                               isRizespor
-                                ? 'fill-[#D97706] text-[#D97706] dark:fill-[#FBBF24] dark:text-[#FBBF24]'
+                                ? 'fill-[#D97706] text-[#D97706]'
                                 : 'fill-[#EA580C] text-[#EA580C]'
                             }`}
                           />
@@ -672,7 +672,7 @@ export function ProductReviewsTab({
                   onSubmit={handleSubmitReview}
                   className={`rounded-xl border p-5 space-y-4 ${
                     isRizespor
-                      ? 'border-[#00703C]/35 bg-[#ECFDF5] dark:bg-[#14251F]'
+                      ? 'border-[#00703C]/35 bg-[#ECFDF5]'
                       : 'border-[#FED7AA] bg-[#FFF7ED]'
                   }`}
                 >
@@ -695,7 +695,7 @@ export function ProductReviewsTab({
                             className={`w-6 h-6 transition-colors ${
                               star <= activeStars
                                 ? isRizespor
-                                  ? 'fill-[#00703C] text-[#00703C] dark:fill-[#4ADE80] dark:text-[#4ADE80]'
+                                  ? 'fill-[#00703C] text-[#00703C]'
                                   : 'fill-[#EA580C] text-[#EA580C]'
                                 : 'text-[#94A3B8]'
                             }`}
@@ -797,7 +797,7 @@ export function ProductReviewsTab({
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition-colors ${
                       starFilter === 'all'
                         ? isRizespor
-                          ? 'bg-[#ECFDF5] dark:bg-[#00703C]/25 border-[#00703C] text-[#006635] dark:text-[#86EFAC]'
+                          ? 'bg-[#ECFDF5] border-[#00703C] text-[#006635]'
                           : 'bg-[#FFF7ED] border-[#EA580C] text-[#EA580C]'
                         : 'bg-[#FFFFFF] border-[#E2E8F0] text-[#475569] hover:text-[#0F172A]'
                     }`}
@@ -812,7 +812,7 @@ export function ProductReviewsTab({
                       className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition-colors ${
                         starFilter === star
                           ? isRizespor
-                            ? 'bg-[#ECFDF5] dark:bg-[#00703C]/25 border-[#00703C] text-[#006635] dark:text-[#86EFAC]'
+                            ? 'bg-[#ECFDF5] border-[#00703C] text-[#006635]'
                             : 'bg-[#FFF7ED] border-[#EA580C] text-[#EA580C]'
                           : 'bg-[#FFFFFF] border-[#E2E8F0] text-[#475569] hover:text-[#0F172A]'
                       }`}
