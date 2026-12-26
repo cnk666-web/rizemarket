@@ -1,12 +1,17 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Pool, type PoolClient } from 'pg';
+import { DEFAULT_CATEGORIES, SEED_PRODUCTS } from '../src/data/seedCatalog.ts';
+import { DEFAULT_STORE_SETTINGS } from '../src/lib/storeSettings.ts';
 
 export interface VerifiedAuthUser {
   uid: string;
   email: string;
   emailVerified: boolean;
+  role?: string;
 }
+
+type DocLookupFn = (collection: string, id: string) => Promise<Record<string, unknown> | null>;
 
 export interface DbFilter {
   field: string;
@@ -89,13 +94,78 @@ let schemaPromise: Promise<void> | null = null;
 let healthCache: {
   expiresAt: number;
   result: {
-    mode: 'postgres' | 'firestore';
+    mode: 'postgres' | 'local';
     configured: boolean;
     connected: boolean;
     strict: boolean;
     reason?: string;
   };
 } | null = null;
+
+// In-memory store strictly used in non-strict preview environments when PostgreSQL is unavailable.
+const localCollections = new Map<string, Map<string, DbDocumentRow>>();
+let localSeeded = false;
+
+function ensureLocalSeeded(): void {
+  if (localSeeded) return;
+  localSeeded = true;
+  const nowIso = new Date().toISOString();
+
+  const catMap = new Map<string, DbDocumentRow>();
+  for (const cat of DEFAULT_CATEGORIES) {
+    catMap.set(cat.id, {
+      id: cat.id,
+      collection: 'categories',
+      data: { ...cat } as unknown as Record<string, unknown>,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+  }
+  localCollections.set('categories', catMap);
+
+  const prodMap = new Map<string, DbDocumentRow>();
+  for (const prod of SEED_PRODUCTS) {
+    prodMap.set(prod.id, {
+      id: prod.id,
+      collection: 'products',
+      data: { ...prod } as unknown as Record<string, unknown>,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+  }
+  localCollections.set('products', prodMap);
+
+  const settingsMap = new Map<string, DbDocumentRow>();
+  settingsMap.set('storefront', {
+    id: 'storefront',
+    collection: 'storeSettings',
+    data: { ...DEFAULT_STORE_SETTINGS } as unknown as Record<string, unknown>,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  });
+  localCollections.set('storeSettings', settingsMap);
+}
+
+function getLocalDoc(collection: string, id: string): DbDocumentRow | null {
+  ensureLocalSeeded();
+  return localCollections.get(collection)?.get(id) || null;
+}
+
+const localLookup: DocLookupFn = async (collection, id) => {
+  const row = getLocalDoc(collection, id);
+  return row ? row.data : null;
+};
+
+function makePgLookup(client: Pool | PoolClient): DocLookupFn {
+  return async (collection, id) => {
+    const res = await client.query(
+      'SELECT data FROM app_documents WHERE collection = $1 AND id = $2 LIMIT 1',
+      [collection, id],
+    );
+    if (!res.rowCount) return null;
+    return (res.rows[0].data as Record<string, unknown>) || null;
+  };
+}
 
 function isPlaceholderToken(val: string): boolean {
   const upper = val.trim().toUpperCase();
@@ -241,7 +311,7 @@ export async function ensurePostgresSchema(): Promise<void> {
 }
 
 export async function checkPostgresHealth(): Promise<{
-  mode: 'postgres' | 'firestore';
+  mode: 'postgres' | 'local';
   configured: boolean;
   connected: boolean;
   strict: boolean;
@@ -250,7 +320,7 @@ export async function checkPostgresHealth(): Promise<{
   const validation = validateDatabaseUrl(process.env.DATABASE_URL || '');
   if (!validation.valid) {
     return {
-      mode: 'firestore',
+      mode: 'local',
       configured: false,
       connected: false,
       strict: false,
@@ -275,7 +345,7 @@ export async function checkPostgresHealth(): Promise<{
   } catch (err) {
     const strict = isStrictPostgresMode();
     const result = {
-      mode: strict ? ('postgres' as const) : ('firestore' as const),
+      mode: strict ? ('postgres' as const) : ('local' as const),
       configured: true,
       connected: false,
       strict,
@@ -284,6 +354,12 @@ export async function checkPostgresHealth(): Promise<{
     healthCache = { expiresAt: now + 5_000, result };
     return result;
   }
+}
+
+export async function shouldUseLocalFallback(): Promise<boolean> {
+  if (isStrictPostgresMode()) return false;
+  const health = await checkPostgresHealth();
+  return !health.connected;
 }
 
 export function normalizeCollectionPath(raw: string): {
@@ -368,18 +444,17 @@ function isPrimaryAdminEmail(email: string, adminEmail: string): boolean {
 }
 
 async function resolveAdminRole(
-  client: Pool | PoolClient,
+  lookupDoc: DocLookupFn,
   auth: VerifiedAuthUser | null,
   primaryAdminEmail: string,
 ): Promise<string | null> {
   if (!auth || !auth.emailVerified) return null;
+  if (auth.role && ['super_admin', 'orders', 'catalog', 'support'].includes(auth.role)) {
+    return auth.role;
+  }
   if (isPrimaryAdminEmail(auth.email, primaryAdminEmail)) return 'super_admin';
-  const res = await client.query(
-    'SELECT data FROM app_documents WHERE collection = $1 AND id = $2 LIMIT 1',
-    ['admins', auth.uid],
-  );
-  if (res.rowCount === 0) return null;
-  const rowData = res.rows[0].data as Record<string, unknown>;
+  const rowData = await lookupDoc('admins', auth.uid);
+  if (!rowData) return null;
   return typeof rowData.role === 'string' && rowData.role.trim() ? rowData.role.trim() : 'super_admin';
 }
 
@@ -415,7 +490,7 @@ function validateProductUrls(data: Record<string, unknown>): void {
 }
 
 async function authorizeRead(
-  client: Pool | PoolClient,
+  lookupDoc: DocLookupFn,
   auth: VerifiedAuthUser | null,
   primaryAdminEmail: string,
   collectionPath: string,
@@ -425,7 +500,7 @@ async function authorizeRead(
   existingRow?: DbDocumentRow | null,
 ): Promise<void> {
   const info = normalizeCollectionPath(collectionPath);
-  const role = await resolveAdminRole(client, auth, primaryAdminEmail);
+  const role = await resolveAdminRole(lookupDoc, auth, primaryAdminEmail);
 
   // Public storefront catalog & config
   if (
@@ -485,11 +560,8 @@ async function authorizeRead(
       throw new DbAccessError(401, 'unauthenticated', 'Siparişleri görüntülemek için giriş yapın.');
     }
     if (info.subcollection === 'items' && info.parentOrderId) {
-      const parentRes = await client.query(
-        'SELECT data FROM app_documents WHERE collection = $1 AND id = $2 LIMIT 1',
-        ['orders', info.parentOrderId],
-      );
-      if (parentRes.rowCount && (parentRes.rows[0].data as Record<string, unknown>).userId === auth.uid) {
+      const parentData = await lookupDoc('orders', info.parentOrderId);
+      if (parentData && parentData.userId === auth.uid) {
         return;
       }
       throw new DbAccessError(403, 'permission-denied', 'Bu sipariş kalemlerine erişim yetkiniz yok.');
@@ -549,14 +621,14 @@ async function authorizeRead(
 }
 
 async function authorizeWrite(
-  client: Pool | PoolClient,
+  lookupDoc: DocLookupFn,
   auth: VerifiedAuthUser | null,
   primaryAdminEmail: string,
   op: DbWriteOp,
   existingRow: DbDocumentRow | null,
 ): Promise<void> {
   const info = normalizeCollectionPath(op.collectionPath);
-  const role = await resolveAdminRole(client, auth, primaryAdminEmail);
+  const role = await resolveAdminRole(lookupDoc, auth, primaryAdminEmail);
   const incomingData = op.data || {};
 
   // Public productStats updates (view/cart counters)
@@ -763,9 +835,16 @@ export async function getDocumentByPath(
   collectionPath: string,
   docId: string,
 ): Promise<DbDocumentRow | null> {
-  await ensurePostgresSchema();
   const info = normalizeCollectionPath(collectionPath);
   const validId = assertValidDocId(info.topLevel, docId);
+
+  if (await shouldUseLocalFallback()) {
+    const existing = getLocalDoc(info.normalized, validId);
+    await authorizeRead(localLookup, auth, primaryAdminEmail, collectionPath, 'get', validId, undefined, existing);
+    return existing;
+  }
+
+  await ensurePostgresSchema();
   const dbPool = getPool();
 
   const res = await dbPool.query(
@@ -773,7 +852,16 @@ export async function getDocumentByPath(
     [info.normalized, validId],
   );
   const existing = res.rowCount ? rowToDoc(res.rows[0]) : null;
-  await authorizeRead(dbPool, auth, primaryAdminEmail, collectionPath, 'get', validId, undefined, existing);
+  await authorizeRead(
+    makePgLookup(dbPool),
+    auth,
+    primaryAdminEmail,
+    collectionPath,
+    'get',
+    validId,
+    undefined,
+    existing,
+  );
   return existing;
 }
 
@@ -831,17 +919,76 @@ function getDocSortValue(row: DbDocumentRow, field: string): unknown {
   return row.data[field];
 }
 
+function matchesLocalFilters(row: DbDocumentRow, filters?: DbFilter[]): boolean {
+  if (!Array.isArray(filters) || filters.length === 0) return true;
+  for (const f of filters) {
+    if (!f || f.op !== '==') {
+      throw new DbAccessError(400, 'invalid-argument', 'Desteklenmeyen sorgu operatörü.');
+    }
+    const field = assertValidField(f.field);
+    const actual = row.data[field];
+    if (f.value === null) {
+      if (actual !== null && actual !== undefined) return false;
+    } else if (typeof f.value === 'boolean') {
+      if (actual !== f.value && String(actual) !== String(f.value)) return false;
+    } else if (typeof f.value === 'number' && Number.isFinite(f.value)) {
+      if (Number(actual) !== f.value) return false;
+    } else if (String(actual ?? '') !== String(f.value)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export async function queryDocuments(
   auth: VerifiedAuthUser | null,
   primaryAdminEmail: string,
   payload: DbQueryPayload,
 ): Promise<DbDocumentRow[]> {
-  await ensurePostgresSchema();
   const info = normalizeCollectionPath(payload.collectionPath);
+  const maxLimit = Math.min(Math.max(Number(payload.limitCount) || 500, 1), 1500);
+  const orderSpecs = Array.isArray(payload.orderBy) ? payload.orderBy : [];
+
+  if (await shouldUseLocalFallback()) {
+    ensureLocalSeeded();
+    await authorizeRead(
+      localLookup,
+      auth,
+      primaryAdminEmail,
+      payload.collectionPath,
+      'list',
+      undefined,
+      payload.filters,
+    );
+    const colMap = localCollections.get(info.normalized);
+    let rows = colMap
+      ? Array.from(colMap.values()).filter((r) => matchesLocalFilters(r, payload.filters))
+      : [];
+    if (orderSpecs.length > 0) {
+      rows.sort((a, b) => {
+        for (const spec of orderSpecs) {
+          const av = normalizeComparable(getDocSortValue(a, spec.field));
+          const bv = normalizeComparable(getDocSortValue(b, spec.field));
+          let cmp = 0;
+          if (typeof av === 'number' && typeof bv === 'number') cmp = av - bv;
+          else cmp = String(av).localeCompare(String(bv));
+          if (cmp !== 0) return spec.direction === 'asc' ? cmp : -cmp;
+        }
+        return a.id.localeCompare(b.id);
+      });
+    }
+    if (payload.startAfter?.id) {
+      const idx = rows.findIndex((r) => r.id === payload.startAfter?.id);
+      if (idx >= 0) rows = rows.slice(idx + 1);
+    }
+    return rows.slice(0, maxLimit);
+  }
+
+  await ensurePostgresSchema();
   const dbPool = getPool();
 
   await authorizeRead(
-    dbPool,
+    makePgLookup(dbPool),
     auth,
     primaryAdminEmail,
     payload.collectionPath,
@@ -852,9 +999,6 @@ export async function queryDocuments(
 
   const params: unknown[] = [];
   const whereSql = buildFilterClause(info.normalized, payload.filters, params);
-  const maxLimit = Math.min(Math.max(Number(payload.limitCount) || 500, 1), 1500);
-
-  const orderSpecs = Array.isArray(payload.orderBy) ? payload.orderBy : [];
   let orderSql = '';
   if (orderSpecs.length > 0) {
     const parts: string[] = [];
@@ -909,12 +1053,29 @@ export async function countDocuments(
   primaryAdminEmail: string,
   payload: DbQueryPayload,
 ): Promise<number> {
-  await ensurePostgresSchema();
   const info = normalizeCollectionPath(payload.collectionPath);
+
+  if (await shouldUseLocalFallback()) {
+    ensureLocalSeeded();
+    await authorizeRead(
+      localLookup,
+      auth,
+      primaryAdminEmail,
+      payload.collectionPath,
+      'list',
+      undefined,
+      payload.filters,
+    );
+    const colMap = localCollections.get(info.normalized);
+    if (!colMap) return 0;
+    return Array.from(colMap.values()).filter((r) => matchesLocalFilters(r, payload.filters)).length;
+  }
+
+  await ensurePostgresSchema();
   const dbPool = getPool();
 
   await authorizeRead(
-    dbPool,
+    makePgLookup(dbPool),
     auth,
     primaryAdminEmail,
     payload.collectionPath,
@@ -934,14 +1095,66 @@ export async function executeWriteOps(
   primaryAdminEmail: string,
   ops: DbWriteOp[],
 ): Promise<void> {
-  await ensurePostgresSchema();
   if (!Array.isArray(ops) || ops.length === 0) return;
   if (ops.length > 500) {
     throw new DbAccessError(400, 'invalid-argument', 'Tek işlemde en fazla 500 kayıt yazılabilir.');
   }
 
-  const client = await getPool().connect();
   const nowIso = new Date().toISOString();
+
+  if (await shouldUseLocalFallback()) {
+    ensureLocalSeeded();
+    for (const op of ops) {
+      if (!op || !['set', 'update', 'delete'].includes(op.type)) {
+        throw new DbAccessError(400, 'invalid-argument', 'Geçersiz yazma işlemi.');
+      }
+      const info = normalizeCollectionPath(op.collectionPath);
+      const validId = assertValidDocId(info.topLevel, op.docId);
+      const existingRow = getLocalDoc(info.normalized, validId);
+      await authorizeWrite(localLookup, auth, primaryAdminEmail, { ...op, docId: validId }, existingRow);
+
+      let colMap = localCollections.get(info.normalized);
+      if (!colMap) {
+        colMap = new Map<string, DbDocumentRow>();
+        localCollections.set(info.normalized, colMap);
+      }
+
+      if (op.type === 'delete') {
+        colMap.delete(validId);
+        continue;
+      }
+
+      const patch = op.data && typeof op.data === 'object' ? op.data : {};
+      if (op.type === 'update') {
+        if (!existingRow) {
+          throw new DbAccessError(404, 'not-found', `Güncellenecek kayıt bulunamadı: ${info.normalized}/${validId}`);
+        }
+        const merged = applyIncrementsAndMerge(existingRow.data, patch, nowIso);
+        colMap.set(validId, {
+          ...existingRow,
+          data: merged,
+          updatedAt: nowIso,
+        });
+        continue;
+      }
+
+      const nextData =
+        op.merge && existingRow
+          ? applyIncrementsAndMerge(existingRow.data, patch, nowIso)
+          : applyIncrementsAndMerge({}, patch, nowIso);
+      colMap.set(validId, {
+        id: validId,
+        collection: info.normalized,
+        data: nextData,
+        createdAt: existingRow ? existingRow.createdAt : nowIso,
+        updatedAt: nowIso,
+      });
+    }
+    return;
+  }
+
+  await ensurePostgresSchema();
+  const client = await getPool().connect();
 
   try {
     await client.query('BEGIN');
@@ -959,7 +1172,13 @@ export async function executeWriteOps(
       );
       const existingRow = existingRes.rowCount ? rowToDoc(existingRes.rows[0]) : null;
 
-      await authorizeWrite(client, auth, primaryAdminEmail, { ...op, docId: validId }, existingRow);
+      await authorizeWrite(
+        makePgLookup(client),
+        auth,
+        primaryAdminEmail,
+        { ...op, docId: validId },
+        existingRow,
+      );
 
       if (op.type === 'delete') {
         await client.query('DELETE FROM app_documents WHERE collection = $1 AND id = $2', [

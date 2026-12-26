@@ -1,4 +1,4 @@
-import type { User } from 'firebase/auth';
+import type { User } from './authClient';
 import { addDoc, collection, serverTimestamp } from './firestoreCompat';
 import { db } from './firebase';
 

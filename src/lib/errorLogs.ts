@@ -1,4 +1,4 @@
-export type ErrorLogSource = 'firestore' | 'upload' | 'api' | 'validation' | 'runtime';
+export type ErrorLogSource = 'database' | 'firestore' | 'upload' | 'api' | 'validation' | 'runtime';
 
 export interface ErrorLogEntry {
   id: string;

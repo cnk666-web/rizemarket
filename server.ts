@@ -40,8 +40,18 @@ import {
   queryDocuments,
   type DbQueryPayload,
   type DbWriteOp,
-  type VerifiedAuthUser,
 } from './server/postgres.ts';
+import {
+  assertAuthRateLimit,
+  bootstrapAdmin,
+  getAuthStatus,
+  loginUser,
+  logoutSession,
+  registerCustomer,
+  toVerifiedAuthUser,
+  updateSessionUserProfile,
+  verifySessionUserBearerToken,
+} from './server/auth.ts';
 
 const PRIMARY_ADMIN_EMAIL = (process.env.ADMIN_EMAIL || ADMIN_EMAIL).trim();
 
@@ -619,99 +629,19 @@ const MODEL_NAME = 'gemini-helium';
 
 const PRODUCT_UPLOADS_DIR = path.resolve(process.cwd(), 'uploads', 'products');
 const MAX_UPLOAD_BYTES = 1_500_000; // 1.5 MB decoded image cap (client targets <= 220 KB)
-const FIREBASE_CERTS_URL =
-  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
-
-let cachedFirebaseProjectId: string | null = null;
-function getFirebaseProjectId(): string {
-  if (cachedFirebaseProjectId) return cachedFirebaseProjectId;
-  const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-  const raw = fs.readFileSync(configPath, 'utf-8');
-  const parsed = JSON.parse(raw) as { projectId?: string };
-  if (!parsed.projectId) {
-    throw new Error('Firebase projectId is missing in firebase-applet-config.json');
-  }
-  cachedFirebaseProjectId = parsed.projectId;
-  return cachedFirebaseProjectId;
-}
-
-let cachedCerts: { certs: Record<string, string>; expiresAt: number } | null = null;
-async function getFirebasePublicCerts(): Promise<Record<string, string>> {
-  const now = Date.now();
-  if (cachedCerts && now < cachedCerts.expiresAt) {
-    return cachedCerts.certs;
-  }
-  const response = await fetch(FIREBASE_CERTS_URL);
-  if (!response.ok) {
-    throw new Error('Firebase auth certificates could not be fetched.');
-  }
-  const cacheControl = response.headers.get('cache-control') || '';
-  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
-  const ttlSeconds = maxAgeMatch ? Math.max(60, Number(maxAgeMatch[1])) : 3600;
-  const certs = (await response.json()) as Record<string, string>;
-  cachedCerts = { certs, expiresAt: now + ttlSeconds * 1000 };
-  return certs;
-}
-
-function decodeBase64UrlJson(segment: string): Record<string, unknown> {
-  const padded = segment.replace(/-/g, '+').replace(/_/g, '/');
-  const padLen = (4 - (padded.length % 4)) % 4;
-  const decoded = Buffer.from(padded + '='.repeat(padLen), 'base64').toString('utf-8');
-  return JSON.parse(decoded) as Record<string, unknown>;
-}
-
-async function verifyFirebaseUserBearerToken(req: Request): Promise<VerifiedAuthUser | null> {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
-  const token = authHeader.slice('Bearer '.length).trim();
-  const parts = token.split('.');
-  if (parts.length !== 3) return null;
-
-  try {
-    const header = decodeBase64UrlJson(parts[0]);
-    const payload = decodeBase64UrlJson(parts[1]);
-    if (header.alg !== 'RS256' || typeof header.kid !== 'string') return null;
-
-    const certs = await getFirebasePublicCerts();
-    const certPem = certs[header.kid];
-    if (!certPem) return null;
-
-    const sigPadded = parts[2].replace(/-/g, '+').replace(/_/g, '/');
-    const sigPadLen = (4 - (sigPadded.length % 4)) % 4;
-    const signature = Buffer.from(sigPadded + '='.repeat(sigPadLen), 'base64');
-
-    const verifier = crypto.createVerify('RSA-SHA256');
-    verifier.update(`${parts[0]}.${parts[1]}`);
-    verifier.end();
-    if (!verifier.verify(certPem, signature)) return null;
-
-    const projectId = getFirebaseProjectId();
-    const nowSec = Math.floor(Date.now() / 1000);
-    if (payload.aud !== projectId) return null;
-    if (payload.iss !== `https://securetoken.google.com/${projectId}`) return null;
-    if (typeof payload.sub !== 'string' || payload.sub.length === 0) return null;
-    if (typeof payload.exp !== 'number' || payload.exp <= nowSec) return null;
-    if (typeof payload.iat !== 'number' || payload.iat > nowSec + 300) return null;
-    if (typeof payload.email !== 'string') return null;
-
-    return {
-      uid: payload.sub,
-      email: payload.email,
-      emailVerified: payload.email_verified === true,
-    };
-  } catch {
-    return null;
-  }
-}
-
+// ---- Self-Hosted Authentication (Zero Firebase) ----
 async function verifyAdminBearerToken(req: Request): Promise<{ uid: string; email: string } | null> {
-  const user = await verifyFirebaseUserBearerToken(req);
+  const user = await verifySessionUserBearerToken(req);
   if (!user || !user.emailVerified) return null;
-  if (user.email.toLowerCase() !== PRIMARY_ADMIN_EMAIL.toLowerCase()) return null;
-  return { uid: user.uid, email: user.email };
+  if (
+    user.role === 'super_admin' ||
+    user.email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase()
+  ) {
+    return { uid: user.uid, email: user.email };
+  }
+  return null;
 }
 
-// ---- Self-Hosted PostgreSQL Database API Routes ----
 function sendDbError(res: Response, err: unknown): void {
   if (err instanceof DbAccessError) {
     res.status(err.status).json({ error: err.message, code: err.code });
@@ -724,10 +654,86 @@ function sendDbError(res: Response, err: unknown): void {
     });
     return;
   }
-  console.error('[PostgreSQL API Error]:', err instanceof Error ? err.message : String(err));
-  res.status(500).json({ error: 'Veritabanı işlemi sırasında bir sunucu hatası oluştu.', code: 'internal' });
+  console.error('[Server DB/Auth Error]:', err instanceof Error ? err.message : String(err));
+  res.status(500).json({ error: 'İşlem sırasında bir sunucu hatası oluştu.', code: 'internal' });
 }
 
+app.get('/api/auth/status', async (_req: Request, res: Response) => {
+  try {
+    const status = await getAuthStatus(PRIMARY_ADMIN_EMAIL);
+    res.json(status);
+  } catch (err) {
+    sendDbError(res, err);
+  }
+});
+
+app.post('/api/auth/bootstrap-admin', async (req: Request, res: Response) => {
+  try {
+    assertAuthRateLimit(req);
+    const result = await bootstrapAdmin(PRIMARY_ADMIN_EMAIL, req.body || {});
+    res.status(201).json(result);
+  } catch (err) {
+    sendDbError(res, err);
+  }
+});
+
+app.post('/api/auth/register', async (req: Request, res: Response) => {
+  try {
+    assertAuthRateLimit(req);
+    const result = await registerCustomer(PRIMARY_ADMIN_EMAIL, req.body || {});
+    res.status(201).json(result);
+  } catch (err) {
+    sendDbError(res, err);
+  }
+});
+
+app.post('/api/auth/login', async (req: Request, res: Response) => {
+  try {
+    assertAuthRateLimit(req);
+    const result = await loginUser(PRIMARY_ADMIN_EMAIL, req.body || {});
+    res.json(result);
+  } catch (err) {
+    sendDbError(res, err);
+  }
+});
+
+app.post('/api/auth/logout', async (req: Request, res: Response) => {
+  try {
+    await logoutSession(req);
+    res.json({ ok: true });
+  } catch (err) {
+    sendDbError(res, err);
+  }
+});
+
+app.get('/api/auth/me', async (req: Request, res: Response) => {
+  try {
+    const user = await verifySessionUserBearerToken(req);
+    if (!user) {
+      res.status(401).json({ error: 'Oturum geçersiz veya süresi dolmuş.', code: 'unauthenticated' });
+      return;
+    }
+    res.json({ user });
+  } catch (err) {
+    sendDbError(res, err);
+  }
+});
+
+app.post('/api/auth/profile', async (req: Request, res: Response) => {
+  try {
+    const user = await verifySessionUserBearerToken(req);
+    if (!user) {
+      res.status(401).json({ error: 'Oturum açmanız gerekiyor.', code: 'unauthenticated' });
+      return;
+    }
+    const updated = await updateSessionUserProfile(user.uid, req.body || {});
+    res.json({ user: updated });
+  } catch (err) {
+    sendDbError(res, err);
+  }
+});
+
+// ---- Self-Hosted PostgreSQL Database API Routes ----
 app.get('/api/db/health', async (_req: Request, res: Response) => {
   const health = await checkPostgresHealth();
   res.json(health);
@@ -735,11 +741,7 @@ app.get('/api/db/health', async (_req: Request, res: Response) => {
 
 app.post('/api/db/get', async (req: Request, res: Response) => {
   try {
-    if (!isPostgresConfigured()) {
-      res.status(503).json({ error: 'DATABASE_URL yapılandırılmamış.', code: 'postgres-unconfigured' });
-      return;
-    }
-    const authUser = await verifyFirebaseUserBearerToken(req);
+    const authUser = toVerifiedAuthUser(await verifySessionUserBearerToken(req));
     const collectionPath = String(req.body?.collectionPath || '');
     const docId = String(req.body?.docId || '');
     const row = await getDocumentByPath(authUser, PRIMARY_ADMIN_EMAIL, collectionPath, docId);
@@ -751,11 +753,7 @@ app.post('/api/db/get', async (req: Request, res: Response) => {
 
 app.post('/api/db/query', async (req: Request, res: Response) => {
   try {
-    if (!isPostgresConfigured()) {
-      res.status(503).json({ error: 'DATABASE_URL yapılandırılmamış.', code: 'postgres-unconfigured' });
-      return;
-    }
-    const authUser = await verifyFirebaseUserBearerToken(req);
+    const authUser = toVerifiedAuthUser(await verifySessionUserBearerToken(req));
     const payload = (req.body || {}) as DbQueryPayload;
     const docs = await queryDocuments(authUser, PRIMARY_ADMIN_EMAIL, payload);
     res.json({ docs });
@@ -766,11 +764,7 @@ app.post('/api/db/query', async (req: Request, res: Response) => {
 
 app.post('/api/db/count', async (req: Request, res: Response) => {
   try {
-    if (!isPostgresConfigured()) {
-      res.status(503).json({ error: 'DATABASE_URL yapılandırılmamış.', code: 'postgres-unconfigured' });
-      return;
-    }
-    const authUser = await verifyFirebaseUserBearerToken(req);
+    const authUser = toVerifiedAuthUser(await verifySessionUserBearerToken(req));
     const payload = (req.body || {}) as DbQueryPayload;
     const count = await countDocuments(authUser, PRIMARY_ADMIN_EMAIL, payload);
     res.json({ count });
@@ -781,11 +775,7 @@ app.post('/api/db/count', async (req: Request, res: Response) => {
 
 app.post('/api/db/write', async (req: Request, res: Response) => {
   try {
-    if (!isPostgresConfigured()) {
-      res.status(503).json({ error: 'DATABASE_URL yapılandırılmamış.', code: 'postgres-unconfigured' });
-      return;
-    }
-    const authUser = await verifyFirebaseUserBearerToken(req);
+    const authUser = toVerifiedAuthUser(await verifySessionUserBearerToken(req));
     const ops = Array.isArray(req.body?.ops) ? (req.body.ops as DbWriteOp[]) : [];
     await executeWriteOps(authUser, PRIMARY_ADMIN_EMAIL, ops);
     res.json({ ok: true });

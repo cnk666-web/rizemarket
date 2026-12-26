@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import { onAuthStateChanged, signOut, type User } from './lib/authClient';
 import {
   collection,
   deleteDoc,
@@ -158,11 +158,22 @@ export default function App() {
   const [firestoreAdminRole, setFirestoreAdminRole] = useState<AdminRole>('super_admin');
   const [adminCheckReady, setAdminCheckReady] = useState(false);
 
-  const isEmailAdmin = Boolean(
-    user && user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase(),
+  const hasSelfHostedStaffRole = Boolean(
+    user && VALID_ADMIN_ROLES.includes(user.role as AdminRole),
   );
-  const isAdmin = Boolean(user && user.emailVerified && (isEmailAdmin || isFirestoreAdmin));
-  const adminRole: AdminRole = isEmailAdmin ? 'super_admin' : firestoreAdminRole;
+  const isEmailAdmin = Boolean(
+    user &&
+      user.emailVerified &&
+      (user.role === 'super_admin' || user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()),
+  );
+  const isAdmin = Boolean(
+    user && user.emailVerified && (isEmailAdmin || hasSelfHostedStaffRole || isFirestoreAdmin),
+  );
+  const adminRole: AdminRole = isEmailAdmin
+    ? 'super_admin'
+    : hasSelfHostedStaffRole && user?.role
+      ? (user.role as AdminRole)
+      : firestoreAdminRole;
 
   // Startup connection check & Auth listener
   useEffect(() => {

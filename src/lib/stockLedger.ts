@@ -1,4 +1,4 @@
-import type { User } from 'firebase/auth';
+import type { User } from './authClient';
 import { doc, serverTimestamp, setDoc, type WriteBatch } from './firestoreCompat';
 import { db } from './firebase';
 import { sanitizeSlugId } from './validation';

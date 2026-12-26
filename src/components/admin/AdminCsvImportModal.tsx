@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { User } from 'firebase/auth';
+import type { User } from '../../lib/authClient';
 import { doc, serverTimestamp, writeBatch } from '../../lib/firestoreCompat';
 import { AlertCircle, Check, Download, Loader2, Upload, X } from 'lucide-react';
 import type { Product } from '../../types';

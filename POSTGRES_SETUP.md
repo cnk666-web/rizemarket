@@ -1,56 +1,54 @@
-# Kendi Sunucunuzda PostgreSQL Kurulumu
+# Kendi Sunucunuzda PostgreSQL Kurulumu (Firebase'siz)
 
-Proje artık `DATABASE_URL` ortam değişkeni tanımlandığında tüm veritabanı işlemlerini otomatik olarak kendi sunucunuzdaki **PostgreSQL** veritabanına (`/api/db/*`) yönlendirir. `DATABASE_URL` tanımlı değilse geliştirme önizlemesinde mevcut Firebase Firestore bağlantısını kullanmaya devam eder.
+Bu proje artık **Firebase Auth ve Firestore bağımlılığı olmadan**, tamamen kendi sunucunuzdaki **PostgreSQL** veritabanı ve sunucu taraflı oturum doğrulamasıyla çalışır.
 
-## 1. PostgreSQL Başlatma
+## 1. Ortam Değişkenleri (`.env`)
 
-### Docker ile (önerilen)
-`.env` dosyanıza şu satırları ekleyin:
+`.env.example` dosyasını `.env` olarak kopyalayıp sunucunuza göre doldurun:
 
 ```env
-POSTGRES_DB=rizeden
-POSTGRES_USER=rizeden
-POSTGRES_PASSWORD=GUCLU_BIR_SIFRE
 DATABASE_URL=postgresql://rizeden:GUCLU_BIR_SIFRE@127.0.0.1:5432/rizeden
 PGSSL=false
-ADMIN_EMAIL=cnk666@gmail.com
+ADMIN_EMAIL=sizin-epostaniz@alanadi.com
+ADMIN_PASSWORD=guclu-yonetici-sifreniz
+DB_STRICT_POSTGRES=true
 ```
 
-Ardından PostgreSQL'i başlatın:
+- `ADMIN_PASSWORD` boş bırakılırsa, giriş ekranında tek seferlik **İlk Yönetici Kurulumu** formu açılır; şifreniz PostgreSQL'de `scrypt` ile özetlenerek saklanır ve kurulum otomatik olarak kilitlenir.
+- `ADMIN_PASSWORD` doldurulursa, `ADMIN_EMAIL` ile doğrudan bu şifreyle yönetici girişi yapılır ve her zaman önceliklidir.
 
+## 2. PostgreSQL'i Başlatma
+
+### Docker Compose ile (önerilen)
 ```bash
-docker compose -f docker-compose.postgres.yml up -d
+POSTGRES_PASSWORD=GUCLU_BIR_SIFRE docker compose -f docker-compose.postgres.yml up -d
 ```
 
-### Mevcut PostgreSQL sunucusu kullanıyorsanız
-Boş bir veritabanı oluşturun ve `.env` içine kendi `DATABASE_URL` bağlantınızı yazın. Uygulama başlarken `src/db/schema.sql` şemasını otomatik olarak oluşturur (dilerseniz `psql "$DATABASE_URL" -f src/db/schema.sql` ile de çalıştırabilirsiniz).
+### Mevcut PostgreSQL ile
+Boş bir veritabanı oluşturup `.env` içine `DATABASE_URL` adresinizi yazın. Uygulama başlarken `src/db/schema.sql` (`app_documents`, `app_users`, `app_sessions`) şemasını otomatik olarak oluşturur.
 
-## 2. Bağımlılıkları Kurma ve Veri Aktarma
+## 3. Eski Veri Aktarımı (İsteğe Bağlı)
 
 ```bash
-npm install
 npm run db:migrate
-```
-
-`npm run db:migrate` komutu Firestore'daki herkese açık koleksiyonları (`products`, `categories`, `storeSettings`, `storePages`, `productStats`) kendi PostgreSQL veritabanınıza aktarır. Özel bir JSON yedeğiniz varsa:
-
-```bash
+# veya bir JSON yedeğinden:
 npm run db:migrate -- --file yedek.json
 ```
 
-## 3. Uygulamayı Başlatma
+## 4. Uygulamayı Derleme ve Çalıştırma
 
 ```bash
+npm install
 npm run build
 NODE_ENV=production npm start
 ```
 
-Kontrol etmek için sunucunuzda `http://SUNUCU_ADRESI:3000/api/db/health` adresini açın; aşağıdaki yanıtı görmelisiniz:
+## 5. Sağlık Kontrolü
+
+`http://SUNUCU_ADRESI:3000/api/db/health` adresinde aşağıdaki yanıtı görmelisiniz:
 
 ```json
-{ "mode": "postgres", "configured": true, "connected": true }
+{ "mode": "postgres", "configured": true, "connected": true, "strict": true }
 ```
 
-> **Not:** `uploads/products` klasörü sunucunuzdaki kalıcı diskte saklanır. PostgreSQL'e geçtiğinizde ürün görselleri ekleme/güncelleme işlemleri artık Firestore kural hatalarına (`permission-denied`) takılmaz.
-
-> **Yedekleme:** Düzenli yedek için `pg_dump "$DATABASE_URL" > backup.sql` komutunu cron job olarak ekleyebilirsiniz.
+> **Not:** Yerel geliştirme önizlemesinde PostgreSQL erişilemezse uygulama otomatik olarak geçici bellek içi modda (`mode: "local"`) açılır; üretim modunda (`NODE_ENV=production` veya `DB_STRICT_POSTGRES=true`) ise yalnızca PostgreSQL kullanılır.

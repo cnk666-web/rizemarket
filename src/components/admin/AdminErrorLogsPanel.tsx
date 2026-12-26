@@ -18,7 +18,8 @@ import {
 } from '../../lib/errorLogs';
 
 const SOURCE_LABELS: Record<ErrorLogSource, string> = {
-  firestore: 'Firestore',
+  database: 'Veritabanı',
+  firestore: 'Eski Kayıt',
   upload: 'Görsel Yükleme',
   api: 'API / Sunucu',
   validation: 'Doğrulama',
@@ -26,6 +27,7 @@ const SOURCE_LABELS: Record<ErrorLogSource, string> = {
 };
 
 const SOURCE_STYLES: Record<ErrorLogSource, string> = {
+  database: 'bg-red-50 text-[#8C2F2F] border-red-200',
   firestore: 'bg-red-50 text-[#8C2F2F] border-red-200',
   upload: 'bg-amber-50 text-[#9A3412] border-amber-200',
   api: 'bg-orange-50 text-[#C2410C] border-orange-200',

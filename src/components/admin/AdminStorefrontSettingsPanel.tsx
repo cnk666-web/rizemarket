@@ -7,7 +7,7 @@ import {
   type DragEvent,
   type FormEvent,
 } from 'react';
-import type { User } from 'firebase/auth';
+import type { User } from '../../lib/authClient';
 import { doc, serverTimestamp, setDoc } from '../../lib/firestoreCompat';
 import {
   AlertCircle,

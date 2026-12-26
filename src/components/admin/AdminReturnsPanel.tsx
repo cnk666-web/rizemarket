@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { User } from 'firebase/auth';
+import type { User } from '../../lib/authClient';
 import { doc, increment, serverTimestamp, writeBatch } from '../../lib/firestoreCompat';
 import {
   AlertCircle,

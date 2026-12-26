@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { sendEmailVerification, type User } from 'firebase/auth';
+import { sendEmailVerification, type User } from '../lib/authClient';
 import {
   addDoc,
   collection,
@@ -545,8 +545,7 @@ export function AccountView({
     try {
       await user.reload();
       if (user.emailVerified) {
-        onNotify('E-posta adresiniz doğrulandı.');
-        window.location.reload();
+        onNotify('Hesabınız doğrulandı.');
       } else {
         setProfileError('E-posta henüz doğrulanmamış görünüyor. Gelen kutunuzdaki bağlantıya tıklayın.');
       }
