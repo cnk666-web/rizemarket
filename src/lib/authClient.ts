@@ -163,7 +163,13 @@ async function authJsonRequest<T>(
   if (!res.ok) {
     const code = typeof json.code === 'string' ? json.code : `http-${res.status}`;
     const msg =
-      typeof json.error === 'string' ? json.error : 'Kimlik doğrulama işlemi başarısız oldu.';
+      typeof json.error === 'string'
+        ? json.error
+        : res.status === 404
+          ? 'Kimlik doğrulama servisi bulunamadı. Sunucuyu yeniden başlatıp tekrar deneyin.'
+          : res.status >= 500
+            ? 'Sunucu şu anda yanıt vermiyor. Birkaç saniye sonra tekrar deneyin.'
+            : `Kimlik doğrulama işlemi başarısız oldu (HTTP ${res.status}).`;
     throw createAuthError(code, msg);
   }
   return json as T;

@@ -148,7 +148,19 @@ async function usingPostgresAuth(): Promise<boolean> {
 }
 
 function getEnvAdminPassword(): string {
-  return (process.env.ADMIN_PASSWORD || '').trim();
+  const raw = (process.env.ADMIN_PASSWORD || '').trim();
+  if (!raw) return '';
+  const upper = raw.toUpperCase();
+  if (
+    upper.startsWith('MY_') ||
+    upper.startsWith('YOUR_') ||
+    upper === 'PASSWORD' ||
+    upper === 'GUCLU-YONETICI-SIFRENIZ' ||
+    upper === 'GUCLU_YONETICI_SIFRENIZ'
+  ) {
+    return '';
+  }
+  return raw;
 }
 
 function matchesEnvAdminPassword(inputPassword: string): boolean {

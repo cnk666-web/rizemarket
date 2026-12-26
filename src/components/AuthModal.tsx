@@ -115,6 +115,13 @@ export function AuthPanel({ onSuccess, onClose, isModal = false }: AuthPanelProp
         onClose?.();
       }
     } catch (err) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'admin-already-configured' || code === 'admin-already-claimed') {
+        fetchAuthStatus()
+          .then((status) => setAuthStatus(status))
+          .catch(() => {});
+        setMode('login');
+      }
       setErrorMsg(mapAuthError(err));
     } finally {
       setLoading(false);
